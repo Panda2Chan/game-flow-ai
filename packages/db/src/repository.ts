@@ -15,6 +15,7 @@ import type {
   CompleteUploadParams,
   CompleteUploadControlSessionParams,
   CompleteStageRunParams,
+  CoordinatedStageRecord,
   CreateHighlightParams,
   CreateJobDispatchParams,
   CreateOriginalityAssessmentParams,
@@ -37,6 +38,7 @@ import type {
   MarkDispatchSucceededParams,
   OriginalityAssessmentRecord,
   PipelineRunRecord,
+  PipelineRunDetailRecord,
   PromptTemplateRecord,
   PromptVersionRecord,
   QueueStageRunWithDispatchParams,
@@ -47,6 +49,7 @@ import type {
   ReferenceStyleProfileRecord,
   ReferenceRightsRecord,
   StageRunRecord,
+  StageRunResultRecord,
   StageRunWithDependenciesRecord,
   StageLeaseRecord,
   StageWithDispatchRecord,
@@ -90,6 +93,7 @@ export type GameFlowRepository = {
   getActivePromptVersion(templateKey: string): Promise<PromptVersionRecord | null>;
   getGeneration(generationId: string): Promise<GenerationAuditRecord | null>;
   getProject(projectId: string): Promise<ProjectRecord | null>;
+  getPipelineRunDetail(pipelineRunId: string): Promise<PipelineRunDetailRecord | null>;
   getProjectReferenceUpload(projectId: string): Promise<UploadControlSessionRecord | null>;
   getProjectUploadByRole(
     projectId: string,
@@ -102,6 +106,10 @@ export type GameFlowRepository = {
   isStageCancellationRequested(stageRunId: string): Promise<boolean>;
   listVariantStatuses(pipelineRunId: string): Promise<VariantStatus[]>;
   listProjects(input: { cursor?: ProjectCursor; limit: number }): Promise<ProjectPage>;
+  listSucceededStagesForCoordination(
+    stageKeys: readonly string[],
+    limit: number,
+  ): Promise<CoordinatedStageRecord[]>;
   markDispatchFailed(input: MarkDispatchFailedParams): Promise<JobDispatchRecord>;
   markDispatchSucceeded(input: MarkDispatchSucceededParams): Promise<JobDispatchRecord>;
   queueStageRunWithDispatch(
@@ -196,6 +204,14 @@ const stageLeaseSelect = {
   leaseOwner: true,
 } satisfies Prisma.StageRunSelect;
 
+const stageResultSelect = {
+  ...stageRunSelect,
+  completedAt: true,
+  createdAt: true,
+  errorJson: true,
+  resultJson: true,
+} satisfies Prisma.StageRunSelect;
+
 const jobDispatchSelect = {
   availableAt: true,
   attempt: true,
@@ -286,8 +302,12 @@ type ClaimedDispatchRow = {
   jobName: string;
   lastError: string | null;
   payloadJson: Prisma.JsonValue;
+  pipelineRunId: string;
   queueName: string;
+  scopeId: string;
+  scopeType: string;
   stageRunId: string;
+  stageVersion: string;
   status: ClaimedJobDispatchRecord['status'];
 };
 
@@ -362,6 +382,29 @@ function toPipelineRunRecord(run: {
     pipelineVersion: run.pipelineVersion,
     projectId: run.projectId,
     status: run.status,
+  };
+}
+
+function toStageRunResultRecord(stage: {
+  attempt: number;
+  completedAt: Date | null;
+  createdAt: Date;
+  errorJson: Prisma.JsonValue | null;
+  id: string;
+  inputHash: string;
+  pipelineRunId: string;
+  resultJson: Prisma.JsonValue | null;
+  scopeId: string;
+  scopeType: string;
+  stageKey: string;
+  stageVersion: string;
+  status: StageRunResultRecord['status'];
+}): StageRunResultRecord {
+  const { errorJson, resultJson, ...record } = stage;
+  return {
+    ...record,
+    error: errorJson as JsonValue | null,
+    result: resultJson as JsonValue | null,
   };
 }
 
@@ -511,6 +554,53 @@ export class PrismaGameFlowRepository implements GameFlowRepository {
       where: { id: projectId },
     });
     return project ? toProjectRecord(project) : null;
+  }
+
+  async getPipelineRunDetail(pipelineRunId: string): Promise<PipelineRunDetailRecord | null> {
+    const record = await this.client.pipelineRun.findUnique({
+      select: {
+        ...pipelineRunSelect,
+        stageRuns: {
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: stageResultSelect,
+        },
+      },
+      where: { id: pipelineRunId },
+    });
+    if (record === null) return null;
+    const { stageRuns, ...run } = record;
+    return {
+      run: toPipelineRunRecord(run),
+      stages: stageRuns.map(toStageRunResultRecord),
+    };
+  }
+
+  async listSucceededStagesForCoordination(
+    stageKeys: readonly string[],
+    limit: number,
+  ): Promise<CoordinatedStageRecord[]> {
+    if (stageKeys.length === 0 || !Number.isInteger(limit) || limit < 1 || limit > 500) {
+      throw new RepositoryValidationError('Coordination stage keys and bounded limit are required');
+    }
+    const records = await this.client.stageRun.findMany({
+      orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
+      select: {
+        ...stageResultSelect,
+        pipelineRun: {
+          select: { configSnapshotJson: true, projectId: true },
+        },
+      },
+      take: limit,
+      where: {
+        stageKey: { in: [...stageKeys] },
+        status: 'SUCCEEDED',
+      },
+    });
+    return records.map(({ pipelineRun, ...stage }) => ({
+      ...toStageRunResultRecord(stage),
+      configSnapshot: pipelineRun.configSnapshotJson as JsonValue,
+      projectId: pipelineRun.projectId,
+    }));
   }
 
   async listProjects(input: { cursor?: ProjectCursor; limit: number }): Promise<ProjectPage> {
@@ -1110,7 +1200,11 @@ export class PrismaGameFlowRepository implements GameFlowRepository {
              claimed."claimOwner",
              claimed."claimExpiresAt",
              claimed."lastError",
-             stage."stageKey" AS "jobName"
+             stage."stageKey" AS "jobName",
+             stage."pipelineRunId",
+             stage."stageVersion",
+             stage."scopeType",
+             stage."scopeId"
       FROM claimed
       JOIN "StageRun" stage ON stage."id" = claimed."stageRunId"
       ORDER BY claimed."availableAt" ASC, claimed."id" ASC

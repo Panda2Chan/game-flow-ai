@@ -18,6 +18,11 @@ const optionalStringFromEnv = z.preprocess(
   z.string().trim().min(1).optional(),
 );
 
+const optionalUrlFromEnv = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().url().optional(),
+);
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -39,6 +44,7 @@ export const envSchema = z
     SIGNED_URL_TTL_SECONDS: integerFromEnv(60, 3_600, 900),
     AI_PROVIDER: z.enum(['fake', 'openai']).default('fake'),
     OPENAI_API_KEY: optionalStringFromEnv,
+    OPENAI_BASE_URL: optionalUrlFromEnv,
     OPENAI_RESPONSES_MODEL: z.string().trim().min(1).default('gpt-5-mini'),
     OPENAI_TRANSCRIPTION_MODEL: z.string().trim().min(1).default('gpt-4o-mini-transcribe'),
     OPENAI_TTS_MODEL: z.string().trim().min(1).default('gpt-4o-mini-tts'),

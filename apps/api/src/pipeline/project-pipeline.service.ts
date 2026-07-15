@@ -70,8 +70,12 @@ export class ProjectPipelineService {
       pipelineVersion: 'v1',
       projectId,
       sourceAsset: {
+        bucket: source.bucket,
         checksum: source.asset.checksumSha256,
+        contentType: source.asset.contentType,
         id: source.asset.id,
+        objectKey: source.asset.objectKey,
+        originalName: source.originalName,
       },
     });
   }

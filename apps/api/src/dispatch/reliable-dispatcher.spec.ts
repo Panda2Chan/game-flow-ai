@@ -15,8 +15,12 @@ const dispatch: ClaimedDispatch = {
   jobId: 'stage-1:1',
   jobName: 'probe-and-validate',
   payload: { runId: 'run-1' },
+  pipelineRunId: 'run-1',
   queueName: 'media',
+  scopeId: 'asset-1',
+  scopeType: 'ASSET',
   stageRunId: 'stage-1',
+  stageVersion: '1',
   status: 'PENDING',
 };
 
@@ -26,12 +30,12 @@ class InMemoryQueue implements DispatchQueue {
   failNext = false;
 
   async enqueue(input: EnqueueDispatchInput): Promise<void> {
-    this.enqueueAttempts.push(input.jobId);
+    this.enqueueAttempts.push(input.logicalJobId);
     if (this.failNext) {
       this.failNext = false;
       throw new Error('redis unavailable');
     }
-    this.jobs.set(input.jobId, input);
+    this.jobs.set(input.logicalJobId, input);
   }
 
   async close(): Promise<void> {}
@@ -91,7 +95,19 @@ describe('ReliableDispatcher', () => {
 
     expect(repository.failed).toHaveLength(1);
     expect(queue.jobs.size).toBe(1);
-    expect(queue.jobs.get('stage-1:1')).toMatchObject({ jobId: 'stage-1:1' });
+    expect(queue.jobs.get('stage-1:1')).toEqual({
+      schemaVersion: '1',
+      logicalJobId: 'stage-1:1',
+      stageRunId: 'stage-1',
+      attempt: 1,
+      pipelineRunId: 'run-1',
+      stageKey: 'probe-and-validate',
+      stageVersion: '1',
+      scopeType: 'ASSET',
+      scopeId: 'asset-1',
+      payload: { runId: 'run-1' },
+      queueName: 'media',
+    });
   });
 
   it('uses queue idempotency when database acknowledgement fails after enqueue', async () => {

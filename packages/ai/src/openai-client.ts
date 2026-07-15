@@ -79,6 +79,7 @@ export interface OpenAiClientPort {
 
 export interface CreateOpenAiSdkClientOptions {
   readonly apiKey: string;
+  readonly baseURL?: string;
   readonly timeoutMs: number;
   readonly maxRetries: number;
 }
@@ -210,6 +211,7 @@ export const createOpenAiSdkClient = (options: CreateOpenAiSdkClientOptions): Op
   new OpenAiSdkClient(
     new OpenAI({
       apiKey: options.apiKey,
+      ...(options.baseURL === undefined ? {} : { baseURL: options.baseURL }),
       timeout: options.timeoutMs,
       maxRetries: options.maxRetries,
     }),

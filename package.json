@@ -11,6 +11,7 @@
   },
   "scripts": {
     "dev": "turbo run dev --parallel",
+    "dev:ccswitch": "bash scripts/with-ccswitch-openai.sh pnpm dev",
     "build": "turbo run build",
     "lint": "turbo run lint && node scripts/verify-architecture-rules.mjs",
     "lint:architecture": "node scripts/verify-architecture-rules.mjs",
@@ -21,6 +22,7 @@
     "test:unit": "turbo run test",
     "test:integration": "turbo run test:integration --concurrency=1",
     "test:e2e": "turbo run test:e2e",
+    "test:openai:ccswitch": "bash scripts/with-ccswitch-openai.sh sh -c 'OPENAI_SMOKE_ENABLED=true OPENAI_TRANSCRIPTION_MODEL=placeholder OPENAI_TTS_MODEL=placeholder pnpm --filter @gameflow/ai test:integration'",
     "test:all": "pnpm run test:unit && pnpm run test:integration && pnpm run test:e2e"
   },
   "devDependencies": {

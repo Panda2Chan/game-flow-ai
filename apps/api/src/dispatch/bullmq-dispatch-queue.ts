@@ -1,11 +1,9 @@
 import { Queue, type ConnectionOptions } from 'bullmq';
+import { stageJobEnvelopeSchema, type StageJobEnvelope } from '@gameflow/contracts';
 
 import type { DispatchQueue, EnqueueDispatchInput } from './reliable-dispatcher';
 
-type BullMqDispatchEnvelope = {
-  logicalJobId: string;
-  payload: EnqueueDispatchInput['payload'];
-};
+type BullMqDispatchEnvelope = StageJobEnvelope;
 
 export type BullMqDispatchQueueOptions = {
   connection: ConnectionOptions;
@@ -28,15 +26,13 @@ export class BullMqDispatchQueue implements DispatchQueue {
 
   async enqueue(input: EnqueueDispatchInput): Promise<void> {
     const queue = this.getQueue(input.queueName);
-    await queue.add(
-      input.jobName,
-      { logicalJobId: input.jobId, payload: input.payload },
-      {
-        jobId: toBullMqJobId(input.jobId),
-        removeOnComplete: false,
-        removeOnFail: false,
-      },
-    );
+    const { queueName: _queueName, ...candidate } = input;
+    const envelope = stageJobEnvelopeSchema.parse(candidate);
+    await queue.add(envelope.stageKey, envelope, {
+      jobId: toBullMqJobId(envelope.logicalJobId),
+      removeOnComplete: false,
+      removeOnFail: false,
+    });
   }
 
   async close(): Promise<void> {

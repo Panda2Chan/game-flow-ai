@@ -1,3 +1,4 @@
+import type { StageJobEnvelope } from '@gameflow/contracts';
 import type { JsonValue } from '@gameflow/db';
 
 export type ClaimedDispatch = {
@@ -7,8 +8,12 @@ export type ClaimedDispatch = {
   jobId: string;
   jobName: string;
   payload: JsonValue;
+  pipelineRunId: string;
   queueName: string;
+  scopeId: string;
+  scopeType: string;
   stageRunId: string;
+  stageVersion: string;
   status: 'DISPATCHED' | 'FAILED' | 'PENDING';
 };
 
@@ -38,10 +43,7 @@ export type DispatchRepository = {
   markDispatchSucceeded(input: MarkDispatchSucceededInput): Promise<unknown>;
 };
 
-export type EnqueueDispatchInput = {
-  jobId: string;
-  jobName: string;
-  payload: JsonValue;
+export type EnqueueDispatchInput = StageJobEnvelope & {
   queueName: string;
 };
 
@@ -97,8 +99,15 @@ export class ReliableDispatcher {
     for (const claim of claims) {
       try {
         await this.queue.enqueue({
-          jobId: claim.jobId,
-          jobName: claim.jobName,
+          schemaVersion: '1',
+          logicalJobId: claim.jobId,
+          stageRunId: claim.stageRunId,
+          attempt: claim.attempt,
+          pipelineRunId: claim.pipelineRunId,
+          stageKey: claim.jobName,
+          stageVersion: claim.stageVersion,
+          scopeType: claim.scopeType,
+          scopeId: claim.scopeId,
           payload: claim.payload,
           queueName: claim.queueName,
         });

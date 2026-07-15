@@ -178,12 +178,27 @@ importers:
       '@gameflow/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@gameflow/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@gameflow/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@gameflow/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@gameflow/media':
         specifier: workspace:*
         version: link:../../packages/media
       '@gameflow/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@gameflow/worker-runtime':
+        specifier: workspace:*
+        version: link:../../packages/worker-runtime
+      bullmq:
+        specifier: ^5.0.0
+        version: 5.80.2
     devDependencies:
       '@types/jest':
         specifier: ^29.5.14
@@ -206,9 +221,30 @@ importers:
 
   apps/worker-media:
     dependencies:
+      '@gameflow/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@gameflow/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@gameflow/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@gameflow/media':
+        specifier: workspace:*
+        version: link:../../packages/media
       '@gameflow/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@gameflow/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
+      '@gameflow/worker-runtime':
+        specifier: workspace:*
+        version: link:../../packages/worker-runtime
+      bullmq:
+        specifier: ^5.0.0
+        version: 5.80.2
     devDependencies:
       '@types/jest':
         specifier: ^29.5.14

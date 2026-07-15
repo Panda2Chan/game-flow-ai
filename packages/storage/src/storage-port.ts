@@ -55,6 +55,12 @@ export interface SignDownloadInput extends StorageLocation {
   readonly expiresInSeconds: number;
 }
 
+export interface WriteObjectInput extends StorageLocation {
+  readonly body: Uint8Array;
+  readonly contentType: string;
+  readonly metadata?: Readonly<Record<string, string>>;
+}
+
 export interface StoragePort {
   createMultipartUpload(input: CreateMultipartUploadInput): Promise<MultipartUpload>;
   signUploadPart(input: SignUploadPartInput): Promise<SignedStorageRequest>;
@@ -63,5 +69,6 @@ export interface StoragePort {
   signDownload(input: SignDownloadInput): Promise<SignedStorageRequest>;
   headObject(input: StorageLocation): Promise<StoredObjectMetadata>;
   readObject(input: StorageLocation): Promise<Readable>;
+  writeObject(input: WriteObjectInput): Promise<StoredObjectMetadata>;
   deleteObject(input: StorageLocation): Promise<void>;
 }

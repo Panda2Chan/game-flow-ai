@@ -5,6 +5,7 @@ import {
   highlightSchema,
   pipelineErrorSchema,
   pipelineRunStatusSchema,
+  stageJobEnvelopeSchema,
   stageRunStatusSchema,
   uploadSessionStatusSchema,
   variantStatusSchema,
@@ -129,5 +130,24 @@ describe('public contracts', () => {
 
     expect(error).not.toHaveProperty('stack');
     expect(error.recoveryAction).toBe('REPLACE_MEDIA');
+  });
+
+  it('validates a versioned stage job envelope at the queue boundary', () => {
+    const envelope = stageJobEnvelopeSchema.parse({
+      schemaVersion: '1',
+      logicalJobId: '44d97bb4-c46d-4201-86fb-1d371f946f50:1',
+      stageRunId: '44d97bb4-c46d-4201-86fb-1d371f946f50',
+      attempt: 1,
+      pipelineRunId: '2c30dc41-6859-4af2-8d27-2a337cf088f1',
+      stageKey: 'probe-and-validate',
+      stageVersion: '1',
+      scopeType: 'ASSET',
+      scopeId: '76a9f03b-16f6-4a27-9a17-5d0562f723c1',
+      payload: { assetId: '76a9f03b-16f6-4a27-9a17-5d0562f723c1' },
+    });
+
+    expect(envelope.stageRunId).toBe('44d97bb4-c46d-4201-86fb-1d371f946f50');
+    expect(() => stageJobEnvelopeSchema.parse({ ...envelope, unexpected: true })).toThrow();
+    expect(() => stageJobEnvelopeSchema.parse({ ...envelope, attempt: 0 })).toThrow();
   });
 });

@@ -47,6 +47,60 @@ export const stageRunStatusSchema = z.enum([
 ]);
 export type StageRunStatus = z.infer<typeof stageRunStatusSchema>;
 
+export type ContractJsonValue =
+  | boolean
+  | number
+  | string
+  | null
+  | readonly ContractJsonValue[]
+  | { readonly [key: string]: ContractJsonValue };
+
+const isContractJsonValue = (value: unknown): value is ContractJsonValue => {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every(isContractJsonValue);
+  if (typeof value !== 'object') return false;
+  return Object.values(value).every(isContractJsonValue);
+};
+
+export const stageJobEnvelopeSchema = z
+  .object({
+    schemaVersion: z.literal('1'),
+    logicalJobId: z
+      .string()
+      .trim()
+      .regex(/^[0-9a-f-]{36}:[1-9][0-9]*$/i),
+    stageRunId: z.string().uuid(),
+    attempt: z.number().int().positive(),
+    pipelineRunId: z.string().uuid(),
+    stageKey: z.string().trim().min(1).max(96),
+    stageVersion: z.string().trim().min(1).max(32),
+    scopeType: z.string().trim().min(1).max(32),
+    scopeId: z.string().trim().min(1).max(128),
+    payload: z.custom<ContractJsonValue>(isContractJsonValue, 'payload must be JSON-compatible'),
+  })
+  .strict();
+export type StageJobEnvelope = z.infer<typeof stageJobEnvelopeSchema>;
+
+export const probeMediaStagePayloadSchema = z
+  .object({
+    assetId: z.string().uuid(),
+    inputHash: z.string().regex(/^[a-f0-9]{64}$/),
+    pipelineRunId: z.string().uuid(),
+    source: z
+      .object({
+        bucket: z.string().trim().min(3).max(63),
+        checksumSha256: z.string().regex(/^[a-f0-9]{64}$/),
+        contentType: z.enum(['video/mp4', 'video/quicktime']),
+        objectKey: z.string().trim().min(1).max(512),
+        originalName: z.string().trim().min(1).max(255),
+      })
+      .strict(),
+    stageKey: z.literal('probe-and-validate'),
+  })
+  .strict();
+export type ProbeMediaStagePayload = z.infer<typeof probeMediaStagePayloadSchema>;
+
 export const variantStatusSchema = z.enum([
   'PENDING',
   'RUNNING',

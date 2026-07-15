@@ -13,6 +13,7 @@ import type {
   StorageLocation,
   StoragePort,
   StoredObjectMetadata,
+  WriteObjectInput,
 } from './storage-port';
 import {
   normalizeCompletedParts,
@@ -167,6 +168,23 @@ export class InMemoryStorageFake implements StoragePort {
   async readObject(input: StorageLocation): Promise<Readable> {
     validateStorageLocation(input);
     return Readable.from([Buffer.from(this.requireObject(input).body)]);
+  }
+
+  async writeObject(input: WriteObjectInput): Promise<StoredObjectMetadata> {
+    validateStorageLocation(input);
+    if (input.body.byteLength === 0 || input.contentType.trim().length === 0) {
+      throw new TypeError('Stored object body and content type are required');
+    }
+    const body = new Uint8Array(input.body);
+    const stored: StoredObject = {
+      body,
+      contentType: input.contentType,
+      etag: checksum(body),
+      lastModified: this.now().toISOString(),
+      metadata: normalizeStorageMetadata(input.metadata),
+    };
+    this.objects.set(objectId(input), stored);
+    return this.metadata(input, stored);
   }
 
   async deleteObject(input: StorageLocation): Promise<void> {

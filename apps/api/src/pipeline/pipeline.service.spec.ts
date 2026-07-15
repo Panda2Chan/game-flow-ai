@@ -32,6 +32,7 @@ function stageRun(
 
 class InMemoryPipelineRepository implements PipelineRepositoryPort {
   readonly dependencies = new Map<string, string[]>();
+  readonly dispatchPayloads = new Map<string, JsonValue>();
   readonly queuedStageIds: string[] = [];
   readonly runs = new Map<string, PipelineRunRecord>();
   readonly stageRuns = new Map<string, StageRunRecord>();
@@ -160,6 +161,7 @@ class InMemoryPipelineRepository implements PipelineRepositoryPort {
     };
     this.stages.set(key, record);
     this.stageRuns.set(stage.id, stage);
+    this.dispatchPayloads.set(stage.id, input.payload);
     return record;
   }
 }
@@ -239,7 +241,14 @@ describe('PipelineService', () => {
       idempotencyKey: 'start-1',
       pipelineVersion: 'v1',
       projectId: 'project-1',
-      sourceAsset: { checksum: 'a'.repeat(64), id: 'asset-source' },
+      sourceAsset: {
+        bucket: 'gameflow-private',
+        checksum: 'a'.repeat(64),
+        contentType: 'video/mp4',
+        id: 'asset-source',
+        objectKey: 'projects/project-1/source.mp4',
+        originalName: 'source.mp4',
+      },
     });
 
     expect(result.run.configSnapshot).toEqual({
@@ -247,12 +256,25 @@ describe('PipelineService', () => {
       targetDurationsSeconds: [15, 30],
     });
     expect(result.initialStage).toMatchObject({
-      dispatch: { jobId: 'stage-1:1', queueName: 'media', status: 'PENDING' },
+      dispatch: {
+        jobId: 'stage-1:1',
+        queueName: 'media',
+        status: 'PENDING',
+      },
       stage: {
         scopeId: 'asset-source',
         stageKey: 'probe-and-validate',
         stageVersion: '1',
         status: 'QUEUED',
+      },
+    });
+    expect(repository.dispatchPayloads.get('stage-1')).toMatchObject({
+      source: {
+        bucket: 'gameflow-private',
+        checksumSha256: 'a'.repeat(64),
+        contentType: 'video/mp4',
+        objectKey: 'projects/project-1/source.mp4',
+        originalName: 'source.mp4',
       },
     });
   });
@@ -265,7 +287,14 @@ describe('PipelineService', () => {
       idempotencyKey: 'start-1',
       pipelineVersion: 'v1',
       projectId: 'project-1',
-      sourceAsset: { checksum: 'b'.repeat(64), id: 'asset-source' },
+      sourceAsset: {
+        bucket: 'gameflow-private',
+        checksum: 'b'.repeat(64),
+        contentType: 'video/mp4',
+        id: 'asset-source',
+        objectKey: 'projects/project-1/source.mp4',
+        originalName: 'source.mp4',
+      },
     } as const;
 
     const first = await service.start(input);

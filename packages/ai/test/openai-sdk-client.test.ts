@@ -1,9 +1,51 @@
 import type OpenAI from 'openai';
 import { z } from 'zod';
 
-import { OpenAiSdkClient } from '../src';
+import { createOpenAiSdkClient, OpenAiSdkClient } from '../src';
 
 describe('OpenAiSdkClient official SDK mapping', () => {
+  it('sends SDK requests through an explicitly configured base URL', async () => {
+    const fetchMock = jest.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            language: 'zh',
+            text: '测试',
+            duration: 1,
+            segments: [{ start: 0, end: 1, text: '测试' }],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    );
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    try {
+      const client = createOpenAiSdkClient({
+        apiKey: 'test-key',
+        baseURL: 'https://ccswitch.example.test/v1',
+        timeoutMs: 1_000,
+        maxRetries: 0,
+      });
+
+      await client.transcribe({
+        model: 'transcription-model-injected',
+        bytes: new Uint8Array([1, 2]),
+        filename: 'chunk.wav',
+        contentType: 'audio/wav',
+        durationMs: 1_000,
+        language: 'zh',
+      });
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://ccswitch.example.test/v1/audio/transcriptions',
+        expect.any(Object),
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('uses responses.parse with zodTextFormat and private data URLs', async () => {
     const parse = jest.fn(async () => ({
       output_parsed: { value: 'ok' },

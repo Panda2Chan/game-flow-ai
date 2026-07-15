@@ -68,11 +68,20 @@ describe('parseEnv', () => {
       ...requiredEnv,
       AI_PROVIDER: 'openai',
       OPENAI_API_KEY: 'test-key-not-a-real-secret',
+      OPENAI_BASE_URL: 'https://gateway.example.com/v1',
       OPENAI_MAX_COST_USD_PER_RUN: '2.5',
     });
 
     expect(env.AI_PROVIDER).toBe('openai');
+    expect(env.OPENAI_BASE_URL).toBe('https://gateway.example.com/v1');
     expect(env.OPENAI_MAX_COST_USD_PER_RUN).toBe(2.5);
+  });
+
+  it('normalizes an empty OpenAI base URL and rejects an invalid one', () => {
+    expect(parseEnv({ ...requiredEnv, OPENAI_BASE_URL: '' }).OPENAI_BASE_URL).toBeUndefined();
+    expect(() => parseEnv({ ...requiredEnv, OPENAI_BASE_URL: 'not-a-url' })).toThrow(
+      /OPENAI_BASE_URL/,
+    );
   });
 
   it('refuses to run production with the Fake AI provider', () => {

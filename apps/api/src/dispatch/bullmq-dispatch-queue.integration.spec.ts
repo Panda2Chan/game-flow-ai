@@ -37,8 +37,15 @@ describeWithRedis('BullMqDispatchQueue', () => {
   it('deduplicates retries while preserving the stageRunId:attempt logical id', async () => {
     const logicalJobId = '11111111-1111-4111-8111-111111111111:1';
     const input = {
-      jobId: logicalJobId,
-      jobName: 'probe-and-validate',
+      schemaVersion: '1',
+      logicalJobId,
+      stageRunId: '11111111-1111-4111-8111-111111111111',
+      attempt: 1,
+      pipelineRunId: '22222222-2222-4222-8222-222222222222',
+      stageKey: 'probe-and-validate',
+      stageVersion: '1',
+      scopeType: 'ASSET',
+      scopeId: '33333333-3333-4333-8333-333333333333',
       payload: { runId: 'run-1' },
       queueName,
     } as const;

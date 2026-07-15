@@ -442,7 +442,10 @@ export function UploadForm({
             <CheckCircleIcon aria-hidden="true" className="text-accent" size={19} weight="fill" />
             视频已安全上传，等待媒体校验
           </span>
-          <Link className="font-semibold text-accent hover:underline" href="/tasks">
+          <Link
+            className="font-semibold text-accent hover:underline"
+            href={`/tasks/${result.projectId}/${result.runId}`}
+          >
             查看任务
           </Link>
         </div>

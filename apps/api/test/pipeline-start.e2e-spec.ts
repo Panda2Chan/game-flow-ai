@@ -10,6 +10,7 @@ import {
   type ProjectPipelineRepositoryPort,
 } from '../src/pipeline/project-pipeline.service';
 import { PipelineService } from '../src/pipeline/pipeline.service';
+import { PipelineQueryService } from '../src/pipeline/pipeline-query.service';
 
 const project: ProjectRecord = {
   config: {
@@ -101,13 +102,14 @@ describe('Pipeline start HTTP workflow', () => {
         ProjectPipelineService,
         { provide: PROJECT_PIPELINE_REPOSITORY, useValue: repository },
         { provide: PipelineService, useValue: { start } },
+        { provide: PipelineQueryService, useValue: { get: jest.fn() } },
       ],
     }).compile();
     app = module.createNestApplication();
     await app.init();
   });
 
-  afterEach(async () => app.close());
+  afterEach(async () => app?.close());
 
   it('要求幂等键和已完成的源 Asset', async () => {
     await request(app.getHttpServer()).post('/v1/projects/project-1/runs').expect(400);
@@ -152,7 +154,14 @@ describe('Pipeline start HTTP workflow', () => {
       idempotencyKey: 'run-1',
       pipelineVersion: 'v1',
       projectId: 'project-1',
-      sourceAsset: { checksum: 'a'.repeat(64), id: 'source-asset' },
+      sourceAsset: {
+        bucket: 'private',
+        checksum: 'a'.repeat(64),
+        contentType: 'video/mp4',
+        id: 'source-asset',
+        objectKey: 'quarantine/project-1/source-asset.mp4',
+        originalName: 'source_video.mp4',
+      },
     });
   });
 });

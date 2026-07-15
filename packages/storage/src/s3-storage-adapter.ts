@@ -7,6 +7,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  PutObjectCommand,
   S3Client,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
@@ -24,6 +25,7 @@ import type {
   StorageLocation,
   StoragePort,
   StoredObjectMetadata,
+  WriteObjectInput,
 } from './storage-port';
 import {
   normalizeCompletedParts,
@@ -215,6 +217,24 @@ export class S3StorageAdapter implements StoragePort {
       }
       throw error;
     }
+  }
+
+  async writeObject(input: WriteObjectInput): Promise<StoredObjectMetadata> {
+    validateStorageLocation(input);
+    if (input.body.byteLength === 0 || input.contentType.trim().length === 0) {
+      throw new TypeError('Stored object body and content type are required');
+    }
+    const metadata = normalizeStorageMetadata(input.metadata);
+    await this.client.send(
+      new PutObjectCommand({
+        Body: input.body,
+        Bucket: input.bucket,
+        ContentType: input.contentType,
+        Key: input.key,
+        ...(Object.keys(metadata).length === 0 ? {} : { Metadata: { ...metadata } }),
+      }),
+    );
+    return this.headObject(input);
   }
 
   async deleteObject(input: StorageLocation): Promise<void> {

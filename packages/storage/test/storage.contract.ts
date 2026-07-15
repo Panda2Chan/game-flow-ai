@@ -135,6 +135,29 @@ export const storageContractTests = (
       });
     });
 
+    it('允许 Worker 直接写入并读取派生媒体对象', async () => {
+      const port = await harness.createPort();
+      const derivedKey = 'exports/project-1/preview.mp4';
+      const expected = new TextEncoder().encode('rendered-video');
+
+      const stored = await port.writeObject({
+        body: expected,
+        bucket,
+        contentType: 'video/mp4',
+        key: derivedKey,
+        metadata: { 'pipeline-run-id': 'run-1' },
+      });
+
+      expect(stored).toMatchObject({
+        bucket,
+        key: derivedKey,
+        sizeBytes: expected.byteLength,
+        contentType: 'video/mp4',
+      });
+      expect(await collect(await port.readObject({ bucket, key: derivedKey }))).toEqual(expected);
+      await port.deleteObject({ bucket, key: derivedKey });
+    });
+
     it('取消未完成上传后不能再完成', async () => {
       const port = await harness.createPort();
       const pendingKey = 'quarantine/project-1/cancelled.mov';

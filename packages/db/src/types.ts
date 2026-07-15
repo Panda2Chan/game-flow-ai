@@ -144,6 +144,23 @@ export type StageRunRecord = {
     | 'SUCCEEDED';
 };
 
+export type StageRunResultRecord = StageRunRecord & {
+  completedAt: Date | null;
+  createdAt: Date;
+  error: JsonValue | null;
+  result: JsonValue | null;
+};
+
+export type PipelineRunDetailRecord = {
+  run: PipelineRunRecord;
+  stages: StageRunResultRecord[];
+};
+
+export type CoordinatedStageRecord = StageRunResultRecord & {
+  configSnapshot: JsonValue;
+  projectId: string;
+};
+
 export type JobDispatchRecord = {
   availableAt: Date;
   attempt: number;
@@ -261,6 +278,10 @@ export type ClaimedJobDispatchRecord = JobDispatchRecord & {
   claimOwner: string;
   jobName: string;
   payload: JsonValue;
+  pipelineRunId: string;
+  scopeId: string;
+  scopeType: string;
+  stageVersion: string;
 };
 
 export type ClaimPendingDispatchesParams = {

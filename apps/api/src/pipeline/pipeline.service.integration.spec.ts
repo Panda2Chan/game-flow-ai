@@ -29,7 +29,14 @@ describePipelineIntegration('PipelineService PostgreSQL integration', () => {
       idempotencyKey: 'start-v1',
       pipelineVersion: 'v1',
       projectId: project.id,
-      sourceAsset: { checksum: 'd'.repeat(64), id: 'source-asset' },
+      sourceAsset: {
+        bucket: 'gameflow-private',
+        checksum: 'd'.repeat(64),
+        contentType: 'video/mp4',
+        id: 'source-asset',
+        objectKey: 'integration/source.mp4',
+        originalName: 'source.mp4',
+      },
     } as const;
 
     const first = await service.start(input);

@@ -16,6 +16,9 @@ describe('OpenAI real provider smoke', () => {
       const provider = new OpenAiProvider({
         client: createOpenAiSdkClient({
           apiKey: process.env.OPENAI_API_KEY!,
+          ...(process.env.OPENAI_BASE_URL === undefined || process.env.OPENAI_BASE_URL === ''
+            ? {}
+            : { baseURL: process.env.OPENAI_BASE_URL }),
           timeoutMs: 60_000,
           maxRetries: 0,
         }),

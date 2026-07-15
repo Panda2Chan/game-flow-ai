@@ -15,8 +15,13 @@
   },
   "dependencies": {
     "@gameflow/ai": "workspace:*",
+    "@gameflow/config": "workspace:*",
+    "@gameflow/contracts": "workspace:*",
+    "@gameflow/db": "workspace:*",
     "@gameflow/media": "workspace:*",
-    "@gameflow/observability": "workspace:*"
+    "@gameflow/observability": "workspace:*",
+    "@gameflow/worker-runtime": "workspace:*",
+    "bullmq": "^5.0.0"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",

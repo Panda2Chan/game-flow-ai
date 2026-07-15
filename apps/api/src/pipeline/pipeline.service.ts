@@ -64,8 +64,12 @@ export interface StartPipelineInput {
   pipelineVersion: string;
   projectId: string;
   sourceAsset: {
+    bucket: string;
     checksum: string;
+    contentType: string;
     id: string;
+    objectKey: string;
+    originalName: string;
   };
 }
 
@@ -172,6 +176,13 @@ export class PipelineService {
         assetId: input.sourceAsset.id,
         inputHash,
         pipelineRunId: run.id,
+        source: {
+          bucket: input.sourceAsset.bucket,
+          checksumSha256: input.sourceAsset.checksum,
+          contentType: input.sourceAsset.contentType,
+          objectKey: input.sourceAsset.objectKey,
+          originalName: input.sourceAsset.originalName,
+        },
         stageKey: 'probe-and-validate',
       },
       queueName: 'media',

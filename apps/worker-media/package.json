@@ -14,7 +14,14 @@
     "format": "prettier --check src/main.ts src/worker-runtime.ts src/worker-runtime.spec.ts src/runtime-observability.ts src/runtime-observability.spec.ts src/health.ts src/health.spec.ts"
   },
   "dependencies": {
-    "@gameflow/observability": "workspace:*"
+    "@gameflow/config": "workspace:*",
+    "@gameflow/contracts": "workspace:*",
+    "@gameflow/db": "workspace:*",
+    "@gameflow/media": "workspace:*",
+    "@gameflow/observability": "workspace:*",
+    "@gameflow/storage": "workspace:*",
+    "@gameflow/worker-runtime": "workspace:*",
+    "bullmq": "^5.0.0"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",

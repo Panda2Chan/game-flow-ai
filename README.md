@@ -6,7 +6,8 @@ GameFlow AI 是面向游戏内容创作者的视频生产工作台。用户上�
 
 当前正在执行 OpenSpec `build-v1-end-to-end-workflow`。上传控制面、可靠投递、媒体预处理、
 真实 OpenAI 适配、AI 内容阶段、原创性检查、视频合成核心和响应式上传工作台已经可运行；
-完整的队列装配、任务详情、导出下载和最终黄金路径仍以 OpenSpec 未勾选任务为准。
+本地最小黄金路径已经接通队列、任务详情和签名下载。完整的参考视频 StyleProfile 分支、
+多变体、配音、封面、自动质检和正式 Export 模型仍以 OpenSpec 未勾选任务为准。
 
 ## 核心边界
 
@@ -68,6 +69,21 @@ pnpm --filter @gameflow/db db:migrate
 pnpm dev
 ```
 
+当前可本地验证的单源流程：
+
+```text
+上传源视频
+  -> FFprobe 媒体校验
+  -> Fake AI 或 OpenAI Responses 推广文案
+  -> FFmpeg 1080 x 1920 H.264/AAC 成片
+  -> 私有 MinIO 对象
+  -> 任务详情页预览和短期签名下载
+```
+
+上传完成后，页面会跳转到 `/tasks/:projectId/:runId` 并自动轮询三个运行阶段。宿主
+FFmpeg 没有 `subtitles`/`libass` 滤镜时会生成无烧录字幕的成片，推广文案仍显示在任务页；
+固定 Media Worker 容器包含 libass 与中文字体。
+
 本地地址：
 
 - Web：`http://127.0.0.1:3000`
@@ -80,8 +96,23 @@ pnpm dev
 ```bash
 export AI_PROVIDER=openai
 export OPENAI_API_KEY='your-key'
+export OPENAI_BASE_URL='https://your-openai-compatible-endpoint/v1'
 export OPENAI_MAX_COST_USD_PER_RUN=3
 ```
+
+### 使用本地 ccSwitch
+
+不需要把 Key 写入项目 `.env`。以下命令从 ccSwitch 当前 Codex Provider 读取 Key、Base URL
+和 Responses 模型，仅注入启动的子进程：
+
+```bash
+pnpm dev:ccswitch
+pnpm test:openai:ccswitch
+```
+
+脚本不会打印或持久化 Key，应用本身也不直接依赖 ccSwitch 数据库。当前已验证的是
+Responses 结构化生成能力；第三方 Provider 是否支持 Transcription、Speech 和 Image API
+需要分别验证，不能由 Responses 冒烟结果推断。
 
 `NODE_ENV=production` 时配置校验会拒绝 Fake Provider，并要求真实 Key 和受保护控制面。
 容器部署时 `S3_ENDPOINT` 使用服务端内网地址，`S3_PUBLIC_ENDPOINT` 必须设置为浏览器可访问的
@@ -106,7 +137,7 @@ docker compose \
 Acceptance profile 强制真实 OpenAI：
 
 ```bash
-OPENAI_API_KEY='your-key' docker compose \
+OPENAI_API_KEY='your-key' OPENAI_BASE_URL='https://your-endpoint/v1' docker compose \
   -f infra/compose.yaml \
   -f infra/compose.acceptance.yaml \
   --profile acceptance up --build
@@ -152,10 +183,12 @@ CI 固定 `AI_PROVIDER=fake` 且不注入 OpenAI Key，因此不会访问外部 
 4. API 通过对象 HEAD、声明大小和完成指纹登记 Asset。
 5. 参考素材确认 `OWNED/LICENSED/PUBLIC_DOMAIN/OTHER_AUTHORIZED` 后才能分析。
 6. `POST /v1/projects/:id/runs` 冻结配置并事务性创建首个 StageRun 和 JobDispatch。
+7. `GET /v1/projects/:projectId/runs/:runId` 返回阶段快照、推广文案和合格成片的短期下载地址。
 
 ## 恢复与清理
 
 - Redis 暂时失败：可靠 Dispatcher 从 PostgreSQL `JobDispatch` 使用同一逻辑 ID 补投。
+- API 重启：数据库驱动的 Coordinator 会幂等补建最小黄金路径的下游阶段。
 - Worker 终止：租约过期后其他 Worker 可接管；旧 Worker 的完成提交会被条件更新拒绝。
 - 上传取消：API 中止未完成 multipart；已完成 Asset 不会被误删。
 - 临时媒体：每个任务使用独立目录并在 `finally` 清理；容器使用受限 tmpfs。
