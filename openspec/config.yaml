@@ -1,0 +1,32 @@
+schema: spec-driven
+
+context: |
+  GameFlow AI 是面向游戏内容创作者的 AI 视频生产工具。
+  MVP 将游戏录屏转换为高光片段、脚本、配音、字幕、封面、标题和竖屏成片。
+
+  技术栈：TypeScript Monorepo、Next.js App Router、Tailwind CSS v4、
+  深度定制 shadcn/ui、NestJS、Prisma、PostgreSQL、Redis、BullMQ、
+  S3 兼容对象存储、FFmpeg/FFprobe 和 OpenAI API。
+
+  架构：NestJS 模块化单体 API，AI Worker 和 Media Worker 独立运行。
+  PostgreSQL 是业务状态的唯一事实来源，Redis 只用于任务调度和短期状态。
+  媒体通过签名 URL 直传对象存储，不进入 PostgreSQL 或 Redis。
+
+  UI：面向持续工作的生产力应用，遵循 docs/ui-guidelines.md。
+  使用冷中性色、单一绿色强调色、浅色和深色双主题、Geist 字体。
+  不使用默认 AI 紫色渐变、营销 Hero、卡片嵌套或装饰性动效。
+
+  工程约束：使用简体中文沟通和必要注释，最小化代码改动，
+  遵循 SOLID、DRY、关注点分离和 YAGNI。异步任务必须可恢复、幂等、
+  可取消并支持有限重试。新增行为必须有与风险相称的自动化测试。
+
+rules:
+  proposal:
+    - 明确列出目标、非目标、用户价值、风险和验收标准
+    - 说明是否影响 AI 成本、媒体处理资源、存储或任务并发
+  design:
+    - 说明模块边界、数据流、失败恢复、幂等策略和安全边界
+    - UI 变更必须引用 docs/ui-guidelines.md 中适用的设计约束
+  tasks:
+    - 按可独立验证的垂直切片拆分任务
+    - 每个实现任务都要包含测试或验证步骤
