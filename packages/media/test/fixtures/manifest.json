@@ -1,0 +1,71 @@
+{
+  "license": "CC0-1.0",
+  "generatedWith": "ffmpeg 8.1 lavfi",
+  "files": [
+    {
+      "name": "audio-only.mp4",
+      "bytes": 3822,
+      "sha256": "bc487c00a2b7a64b28f896d94bad88df19f043caa76245de171744545b35600a"
+    },
+    {
+      "name": "black.mp4",
+      "bytes": 11412,
+      "sha256": "ff2857b2c9dc1f84e5b301f093885a6daf03dad3ddd90762dc8edc0307d2395b"
+    },
+    {
+      "name": "damaged.mp4",
+      "bytes": 32,
+      "sha256": "1ab92d2c76a23585139e6a510824bf0b5504f89efa63afdde583ea88a964441a"
+    },
+    {
+      "name": "landscape.mp4",
+      "bytes": 16612,
+      "sha256": "9beb63b5808da4b48344cc0d35643283cc28f5e0d96ecbb6f3c115084d22d100"
+    },
+    {
+      "name": "no-audio.mp4",
+      "bytes": 8513,
+      "sha256": "3f933ab3ec86d714def0c1d98edf3ca2e3f127c25f4906fa00ebfae70d58117a"
+    },
+    {
+      "name": "portrait.mp4",
+      "bytes": 13255,
+      "sha256": "9eb4529f58927f2e87a50b3c6b5d87d783c4b18cd7b1b79d1e1f2d762b86bc43"
+    },
+    {
+      "name": "safe.ass",
+      "bytes": 596,
+      "sha256": "2d37057b7fcdb73633b2c52d1e5a979862198a338ebc1dc2c924c2b035401e82"
+    },
+    {
+      "name": "scene-cuts.mp4",
+      "bytes": 1975,
+      "sha256": "10cf49d7f933b828cba48c58cda8d3385468963f2f8e0ab228cdc3dcde1a739f"
+    },
+    {
+      "name": "silent.mp4",
+      "bytes": 10969,
+      "sha256": "7637a217db72b5f12040fe98f26f6925bf553fbcc92908143bc25c4145f375ff"
+    },
+    {
+      "name": "truncated.mp4",
+      "bytes": 32,
+      "sha256": "b1c35f1e6d75af66f96c70ff2572346caa6812dee411ad1134cffb50e33fba5c"
+    },
+    {
+      "name": "very-short.mp4",
+      "bytes": 4046,
+      "sha256": "de593cbc161d906a8fd2fe0ab83475b3645a5f2c9e3bb64548ffdc0518a8ad2e"
+    },
+    {
+      "name": "voice.wav",
+      "bytes": 38478,
+      "sha256": "4c6e88cb9bf7bdca4680d754187931d5ca1594175bbfa2fa559928882d62e010"
+    },
+    {
+      "name": "vfr.mp4",
+      "bytes": 15327,
+      "sha256": "ac52697a0c3fac82649f0902f02c37b8555b082c3ec8b46939671f5c6a55e1b7"
+    }
+  ]
+}

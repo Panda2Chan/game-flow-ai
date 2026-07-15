@@ -9,6 +9,8 @@ dist/
 build/
 .turbo/
 coverage/
+playwright-report/
+test-results/
 *.tsbuildinfo
 
 # Environment and secrets
@@ -26,8 +28,8 @@ yarn-error.log*
 # Local runtime data
 tmp/
 temp/
-uploads/
-storage/
+/uploads/
+/storage/
 
 # Local tools
 .codegraph/

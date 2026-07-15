@@ -1,0 +1,546 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AssetRole {
+  SOURCE_VIDEO
+  REFERENCE_VIDEO
+}
+
+enum RightsBasis {
+  OWNED
+  LICENSED
+  PUBLIC_DOMAIN
+  OTHER_AUTHORIZED
+}
+
+enum UploadSessionStatus {
+  PENDING
+  UPLOADING
+  COMPLETED
+  CANCELLED
+  EXPIRED
+  FAILED
+  WITHDRAWN
+}
+
+enum AssetStatus {
+  QUARANTINED
+  VALIDATING
+  READY
+  REJECTED
+  DELETED
+}
+
+enum PipelineRunStatus {
+  PENDING
+  RUNNING
+  PARTIALLY_SUCCEEDED
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum StageRunStatus {
+  PENDING
+  QUEUED
+  RUNNING
+  RETRY_WAIT
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  SKIPPED
+}
+
+enum DispatchStatus {
+  PENDING
+  DISPATCHED
+  FAILED
+}
+
+enum VariantStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  BLOCKED
+  CANCELLED
+}
+
+enum ExportStatus {
+  PENDING
+  RENDERING
+  QUALITY_CHECKING
+  READY
+  QUALITY_FAILED
+  BLOCKED
+  FAILED
+}
+
+enum OriginalityDecision {
+  PASS
+  REWRITE_REQUIRED
+  BLOCKED
+}
+
+enum Platform {
+  DOUYIN
+  KUAISHOU
+  BILIBILI
+  XIAOHONGSHU
+  WECHAT_CHANNELS
+}
+
+enum GenerationKind {
+  TRANSCRIPTION
+  HIGHLIGHT_ANALYSIS
+  REFERENCE_STYLE
+  SCRIPT
+  ORIGINALITY_REWRITE
+  SPEECH
+  SUBTITLE_ALIGNMENT
+  TITLE
+  COVER_BACKGROUND
+}
+
+model Project {
+  id                 String                       @id @default(uuid()) @db.Uuid
+  idempotencyKey     String                       @unique @db.VarChar(128)
+  name               String                       @db.VarChar(80)
+  configJson         Json
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+  deletedAt          DateTime?
+  uploadSessions     UploadSession[]
+  projectAssets      ProjectAsset[]
+  pipelineRuns       PipelineRun[]
+  rightsAttestations ReferenceRightsAttestation[]
+
+  @@index([createdAt])
+}
+
+model UploadSession {
+  id                    String                      @id @default(uuid()) @db.Uuid
+  projectId             String                      @db.Uuid
+  role                  AssetRole
+  status                UploadSessionStatus         @default(PENDING)
+  originalName          String                      @db.VarChar(255)
+  contentType           String                      @db.VarChar(100)
+  expectedBytes         BigInt
+  bucket                String                      @db.VarChar(63)
+  objectKey             String                      @unique @db.VarChar(512)
+  multipartId           String?                     @unique @db.VarChar(512)
+  completionFingerprint String?                     @db.Char(64)
+  expiresAt             DateTime
+  completedAt           DateTime?
+  cancelledAt           DateTime?
+  createdAt             DateTime                    @default(now())
+  updatedAt             DateTime                    @updatedAt
+  project               Project                     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  asset                 Asset?
+  rightsAttestation     ReferenceRightsAttestation?
+
+  @@index([projectId, role, status])
+  @@index([expiresAt, status])
+}
+
+model Asset {
+  id                   String                       @id @default(uuid()) @db.Uuid
+  uploadSessionId      String?                      @unique @db.Uuid
+  status               AssetStatus                  @default(QUARANTINED)
+  kind                 String                       @db.VarChar(64)
+  objectKey            String                       @unique @db.VarChar(512)
+  contentType          String                       @db.VarChar(100)
+  sizeBytes            BigInt
+  checksumSha256       String                       @db.Char(64)
+  durationMs           Int?
+  width                Int?
+  height               Int?
+  frameRateNumerator   Int?
+  frameRateDenominator Int?
+  videoCodec           String?                      @db.VarChar(64)
+  audioCodec           String?                      @db.VarChar(64)
+  pixelFormat          String?                      @db.VarChar(64)
+  toolVersion          String?                      @db.VarChar(128)
+  metadataJson         Json?
+  expiresAt            DateTime?
+  createdAt            DateTime                     @default(now())
+  deletedAt            DateTime?
+  uploadSession        UploadSession?               @relation(fields: [uploadSessionId], references: [id], onDelete: SetNull)
+  projectLinks         ProjectAsset[]
+  parentLinks          AssetDependency[]            @relation("AssetParents")
+  childLinks           AssetDependency[]            @relation("AssetChildren")
+  clipOutputs          Clip[]                       @relation("ClipOutputAsset")
+  clipSources          Clip[]                       @relation("ClipSourceAsset")
+  voiceVariants        Variant[]                    @relation("VariantVoiceAsset")
+  subtitleVariants     Variant[]                    @relation("VariantSubtitleAsset")
+  coverVariants        Variant[]                    @relation("VariantCoverAsset")
+  exports              Export[]
+  referenceProfiles    ReferenceStyleProfile[]
+  originalityChecks    OriginalityAssessment[]      @relation("OriginalityReferenceAsset")
+  rightsAttestations   ReferenceRightsAttestation[]
+
+  @@index([checksumSha256])
+  @@index([expiresAt, deletedAt])
+}
+
+model ProjectAsset {
+  id                   String       @id @default(uuid()) @db.Uuid
+  projectId            String       @db.Uuid
+  assetId              String       @db.Uuid
+  role                 AssetRole
+  rightsBasis          RightsBasis?
+  rightsTermsVersion   String?      @db.VarChar(32)
+  rightsAcknowledgedAt DateTime?
+  rightsWithdrawnAt    DateTime?
+  createdAt            DateTime     @default(now())
+  project              Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  asset                Asset        @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, role])
+  @@unique([projectId, assetId])
+  @@index([assetId])
+}
+
+model ReferenceRightsAttestation {
+  id              String        @id @default(uuid()) @db.Uuid
+  projectId       String        @db.Uuid
+  assetId         String        @db.Uuid
+  uploadSessionId String        @unique @db.Uuid
+  basis           RightsBasis
+  termsVersion    String        @db.VarChar(32)
+  acknowledgedAt  DateTime
+  withdrawnAt     DateTime?
+  createdAt       DateTime      @default(now())
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  asset           Asset         @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  uploadSession   UploadSession @relation(fields: [uploadSessionId], references: [id], onDelete: Restrict)
+
+  @@index([projectId, withdrawnAt])
+  @@index([assetId])
+}
+
+model AssetDependency {
+  parentAssetId String   @db.Uuid
+  childAssetId  String   @db.Uuid
+  purpose       String   @db.VarChar(64)
+  createdAt     DateTime @default(now())
+  parentAsset   Asset    @relation("AssetParents", fields: [parentAssetId], references: [id], onDelete: Restrict)
+  childAsset    Asset    @relation("AssetChildren", fields: [childAssetId], references: [id], onDelete: Cascade)
+
+  @@id([parentAssetId, childAssetId, purpose])
+  @@index([childAssetId])
+}
+
+model PipelineRun {
+  id                      String                 @id @default(uuid()) @db.Uuid
+  projectId               String                 @db.Uuid
+  status                  PipelineRunStatus      @default(PENDING)
+  pipelineVersion         String                 @db.VarChar(32)
+  idempotencyKey          String                 @db.VarChar(128)
+  configSnapshotJson      Json
+  referenceStyleProfileId String?                @db.Uuid
+  cancelRequestedAt       DateTime?
+  startedAt               DateTime?
+  completedAt             DateTime?
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+  project                 Project                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  referenceStyleProfile   ReferenceStyleProfile? @relation(fields: [referenceStyleProfileId], references: [id], onDelete: Restrict)
+  stageRuns               StageRun[]
+  events                  PipelineEvent[]
+  highlights              Highlight[]
+  variants                Variant[]
+  generations             Generation[]
+
+  @@unique([projectId, idempotencyKey])
+  @@index([status, updatedAt])
+}
+
+model StageRun {
+  id             String               @id @default(uuid()) @db.Uuid
+  pipelineRunId  String               @db.Uuid
+  stageKey       String               @db.VarChar(96)
+  stageVersion   String               @db.VarChar(32)
+  scopeType      String               @db.VarChar(32)
+  scopeId        String               @db.VarChar(128)
+  inputHash      String               @db.Char(64)
+  attempt        Int                  @default(1)
+  status         StageRunStatus       @default(PENDING)
+  resultJson     Json?
+  errorJson      Json?
+  leaseOwner     String?              @db.VarChar(128)
+  leaseExpiresAt DateTime?
+  heartbeatAt    DateTime?
+  queuedAt       DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  nextAttemptAt  DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  pipelineRun    PipelineRun          @relation(fields: [pipelineRunId], references: [id], onDelete: Cascade)
+  dispatches     JobDispatch[]
+  generations    Generation[]
+  events         PipelineEvent[]
+  dependencies   StageRunDependency[] @relation("DependentStage")
+  dependents     StageRunDependency[] @relation("RequiredStage")
+
+  @@unique([pipelineRunId, stageKey, stageVersion, scopeType, scopeId, inputHash, attempt])
+  @@index([status, nextAttemptAt])
+  @@index([leaseExpiresAt, status])
+}
+
+model StageRunDependency {
+  stageRunId          String   @db.Uuid
+  dependsOnStageRunId String   @db.Uuid
+  createdAt           DateTime @default(now())
+  stageRun            StageRun @relation("DependentStage", fields: [stageRunId], references: [id], onDelete: Cascade)
+  dependsOnStageRun   StageRun @relation("RequiredStage", fields: [dependsOnStageRunId], references: [id], onDelete: Cascade)
+
+  @@id([stageRunId, dependsOnStageRunId])
+  @@index([dependsOnStageRunId])
+}
+
+model JobDispatch {
+  id               String         @id @default(uuid()) @db.Uuid
+  stageRunId       String         @db.Uuid
+  attempt          Int
+  queueName        String         @db.VarChar(64)
+  jobId            String         @unique @db.VarChar(256)
+  payloadJson      Json
+  status           DispatchStatus @default(PENDING)
+  availableAt      DateTime       @default(now())
+  dispatchAttempts Int            @default(0)
+  claimOwner       String?        @db.VarChar(128)
+  claimExpiresAt   DateTime?
+  dispatchedAt     DateTime?
+  lastError        String?        @db.VarChar(500)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  stageRun         StageRun       @relation(fields: [stageRunId], references: [id], onDelete: Cascade)
+
+  @@unique([stageRunId, attempt])
+  @@index([status, availableAt, claimExpiresAt])
+}
+
+model PipelineEvent {
+  id            BigInt      @id @default(autoincrement())
+  pipelineRunId String      @db.Uuid
+  stageRunId    String?     @db.Uuid
+  type          String      @db.VarChar(96)
+  payloadJson   Json
+  createdAt     DateTime    @default(now())
+  pipelineRun   PipelineRun @relation(fields: [pipelineRunId], references: [id], onDelete: Cascade)
+  stageRun      StageRun?   @relation(fields: [stageRunId], references: [id], onDelete: SetNull)
+
+  @@index([pipelineRunId, id])
+}
+
+model Highlight {
+  id            String      @id @default(uuid()) @db.Uuid
+  pipelineRunId String      @db.Uuid
+  startMs       Int
+  endMs         Int
+  score         Float
+  reason        String      @db.VarChar(500)
+  evidenceJson  Json
+  rank          Int
+  createdAt     DateTime    @default(now())
+  pipelineRun   PipelineRun @relation(fields: [pipelineRunId], references: [id], onDelete: Cascade)
+  variants      Variant[]
+
+  @@unique([pipelineRunId, rank])
+  @@index([pipelineRunId, score])
+}
+
+model Clip {
+  id            String    @id @default(uuid()) @db.Uuid
+  assetId       String    @unique @db.Uuid
+  sourceAssetId String    @db.Uuid
+  startMs       Int
+  endMs         Int
+  createdAt     DateTime  @default(now())
+  asset         Asset     @relation("ClipOutputAsset", fields: [assetId], references: [id], onDelete: Restrict)
+  sourceAsset   Asset     @relation("ClipSourceAsset", fields: [sourceAssetId], references: [id], onDelete: Restrict)
+  variants      Variant[]
+
+  @@unique([sourceAssetId, startMs, endMs])
+  @@index([sourceAssetId])
+}
+
+model Variant {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  pipelineRunId          String                  @db.Uuid
+  highlightId            String                  @db.Uuid
+  clipId                 String?                 @db.Uuid
+  targetDurationSeconds  Int
+  scriptStyle            String                  @db.VarChar(32)
+  status                 VariantStatus           @default(PENDING)
+  scriptJson             Json?
+  voiceAssetId           String?                 @db.Uuid
+  subtitleAssetId        String?                 @db.Uuid
+  coverAssetId           String?                 @db.Uuid
+  failureJson            Json?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  pipelineRun            PipelineRun             @relation(fields: [pipelineRunId], references: [id], onDelete: Cascade)
+  highlight              Highlight               @relation(fields: [highlightId], references: [id], onDelete: Restrict)
+  clip                   Clip?                   @relation(fields: [clipId], references: [id], onDelete: SetNull)
+  voiceAsset             Asset?                  @relation("VariantVoiceAsset", fields: [voiceAssetId], references: [id], onDelete: Restrict)
+  subtitleAsset          Asset?                  @relation("VariantSubtitleAsset", fields: [subtitleAssetId], references: [id], onDelete: Restrict)
+  coverAsset             Asset?                  @relation("VariantCoverAsset", fields: [coverAssetId], references: [id], onDelete: Restrict)
+  platformPackages       PlatformPackage[]
+  originalityAssessments OriginalityAssessment[]
+  exports                Export[]
+
+  @@unique([pipelineRunId, highlightId, targetDurationSeconds, scriptStyle])
+  @@index([pipelineRunId, status])
+}
+
+model PlatformPackage {
+  id           String   @id @default(uuid()) @db.Uuid
+  variantId    String   @db.Uuid
+  platform     Platform
+  title        String   @db.VarChar(200)
+  metadataJson Json?
+  createdAt    DateTime @default(now())
+  variant      Variant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([variantId, platform])
+}
+
+model Generation {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  pipelineRunId        String                  @db.Uuid
+  stageRunId           String?                 @db.Uuid
+  kind                 GenerationKind
+  provider             String                  @db.VarChar(64)
+  modelId              String                  @db.VarChar(128)
+  promptVersionId      String?                 @db.Uuid
+  inputHash            String                  @db.Char(64)
+  requestMetadataJson  Json
+  responseMetadataJson Json
+  usageJson            Json?
+  costUsd              Decimal?                @db.Decimal(12, 6)
+  createdAt            DateTime                @default(now())
+  pipelineRun          PipelineRun             @relation(fields: [pipelineRunId], references: [id], onDelete: Cascade)
+  stageRun             StageRun?               @relation(fields: [stageRunId], references: [id], onDelete: SetNull)
+  promptVersion        PromptVersion?          @relation(fields: [promptVersionId], references: [id], onDelete: Restrict)
+  referenceProfiles    ReferenceStyleProfile[] @relation("StyleProfileGeneration")
+
+  @@index([pipelineRunId, kind])
+  @@index([inputHash])
+}
+
+model Export {
+  id                String       @id @default(uuid()) @db.Uuid
+  variantId         String       @db.Uuid
+  assetId           String?      @unique @db.Uuid
+  status            ExportStatus @default(PENDING)
+  qualityReportJson Json?
+  lineageReportJson Json?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  variant           Variant      @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  asset             Asset?       @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@unique([variantId])
+  @@index([status])
+}
+
+model PromptTemplate {
+  id              String          @id @default(uuid()) @db.Uuid
+  key             String          @unique @db.VarChar(96)
+  description     String          @db.VarChar(500)
+  variableSchema  Json
+  activeVersionId String?         @unique @db.Uuid
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  versions        PromptVersion[] @relation("PromptTemplateVersions")
+  activeVersion   PromptVersion?  @relation("ActivePromptVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+}
+
+model PromptVersion {
+  id                String                  @id @default(uuid()) @db.Uuid
+  promptTemplateId  String                  @db.Uuid
+  version           Int
+  content           String                  @db.Text
+  checksumSha256    String                  @db.Char(64)
+  createdAt         DateTime                @default(now())
+  activatedAt       DateTime?
+  deactivatedAt     DateTime?
+  promptTemplate    PromptTemplate          @relation("PromptTemplateVersions", fields: [promptTemplateId], references: [id], onDelete: Cascade)
+  activeFor         PromptTemplate?         @relation("ActivePromptVersion")
+  generations       Generation[]
+  referenceProfiles ReferenceStyleProfile[]
+
+  @@unique([promptTemplateId, version])
+  @@index([promptTemplateId, activatedAt])
+}
+
+model ReferenceStyleProfile {
+  id                  String                   @id @default(uuid()) @db.Uuid
+  referenceAssetId    String                   @db.Uuid
+  schemaVersion       String                   @db.VarChar(32)
+  analyzerVersion     String                   @db.VarChar(32)
+  version             Int
+  inputHash           String                   @db.Char(64)
+  profileJson         Json
+  confidenceJson      Json
+  supportedTraitsJson Json
+  ignoredTraitsJson   Json
+  promptVersionId     String?                  @db.Uuid
+  generationId        String?                  @unique @db.Uuid
+  createdAt           DateTime                 @default(now())
+  deletedAt           DateTime?
+  referenceAsset      Asset                    @relation(fields: [referenceAssetId], references: [id], onDelete: Restrict)
+  promptVersion       PromptVersion?           @relation(fields: [promptVersionId], references: [id], onDelete: Restrict)
+  generation          Generation?              @relation("StyleProfileGeneration", fields: [generationId], references: [id], onDelete: Restrict)
+  evidence            ReferenceStyleEvidence[]
+  pipelineRuns        PipelineRun[]
+
+  @@unique([referenceAssetId, inputHash])
+  @@unique([referenceAssetId, version])
+  @@index([deletedAt])
+}
+
+model ReferenceStyleEvidence {
+  id                String                @id @default(uuid()) @db.Uuid
+  profileId         String                @db.Uuid
+  category          String                @db.VarChar(64)
+  startMs           Int
+  endMs             Int
+  descriptor        String                @db.VarChar(500)
+  confidence        Float
+  sourceFingerprint String?               @db.Char(64)
+  createdAt         DateTime              @default(now())
+  profile           ReferenceStyleProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, category])
+}
+
+model OriginalityAssessment {
+  id                 String              @id @default(uuid()) @db.Uuid
+  variantId          String              @db.Uuid
+  referenceAssetId   String              @db.Uuid
+  inputHash          String              @db.Char(64)
+  checkerVersion     String              @db.VarChar(32)
+  decision           OriginalityDecision
+  textOverlapJson    Json
+  semanticRiskJson   Json
+  provenanceRiskJson Json
+  voiceRiskJson      Json
+  reasonsJson        Json
+  attempt            Int                 @default(1)
+  createdAt          DateTime            @default(now())
+  variant            Variant             @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  referenceAsset     Asset               @relation("OriginalityReferenceAsset", fields: [referenceAssetId], references: [id], onDelete: Restrict)
+
+  @@unique([variantId, inputHash, attempt])
+  @@index([referenceAssetId, createdAt])
+}

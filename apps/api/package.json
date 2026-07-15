@@ -1,0 +1,40 @@
+{
+  "name": "@gameflow/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "nest start --watch",
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "lint": "eslint src test --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run test:unit",
+    "test:unit": "jest --config jest.config.cjs --testPathIgnorePatterns=e2e-spec.ts",
+    "test:integration": "jest --config jest.config.cjs --testPathPattern='(e2e-spec|integration\\.spec)\\.ts$' --runInBand",
+    "format": "prettier --check src/main.ts src/app.module.ts src/health.controller.ts src/health.service.ts src/health.service.spec.ts src/observability test/health.e2e-spec.ts"
+  },
+  "dependencies": {
+    "@gameflow/config": "workspace:*",
+    "@gameflow/contracts": "workspace:*",
+    "@gameflow/db": "workspace:*",
+    "@gameflow/observability": "workspace:*",
+    "@gameflow/storage": "workspace:*",
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "bullmq": "^5.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.0",
+    "@nestjs/testing": "^11.0.0",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.10.0",
+    "@types/supertest": "^6.0.2",
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0",
+    "ts-jest": "^29.2.5",
+    "typescript": "^5.7.2"
+  }
+}
