@@ -12,7 +12,19 @@ import {
 import { PipelineService } from '../src/pipeline/pipeline.service';
 
 const project: ProjectRecord = {
-  config: { maxVariants: 1, targetDurationsSeconds: [30] },
+  config: {
+    maxVariants: 1,
+    targetDurationsSeconds: [30],
+    scriptStyle: 'ENERGETIC',
+    promotionBrief: {
+      schemaVersion: '1',
+      gameName: '合成大作战',
+      gameCategory: 'H5_MINI_GAME',
+      conversionObjective: 'OPEN_H5_GAME',
+      targetAudience: '喜欢轻量合成玩法的休闲玩家',
+      targetPlatforms: ['DOUYIN', 'WECHAT_CHANNELS'],
+    },
+  },
   createdAt: new Date('2026-07-15T00:00:00.000Z'),
   id: 'project-1',
   idempotencyKey: 'project-1-key',

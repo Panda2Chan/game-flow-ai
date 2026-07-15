@@ -76,6 +76,8 @@ StyleProfileVersion SHALL 至少包含：
 ### Requirement: 仅以源视频事实重新创作
 系统 SHALL 仅根据源游戏录屏、高光证据、用户配置和允许的 StyleProfile 抽象特征生成新内容。事实、事件、角色和最终画面 SHALL 来自源视频，不得由借鉴视频替代。
 
+借鉴视频只允许提供抽象说服结构和 CTA 出现位置，MUST NOT 迁移其奖励、收益、榜单、人数、紧迫性、背书、赠品、促销主张或独特 CTA 文案。
+
 #### Scenario: 借鉴开头与节奏
 - **WHEN** 用户启用开头和节奏维度
 - **THEN** 系统应用开头的功能、节奏和信息顺序
@@ -90,6 +92,11 @@ StyleProfileVersion SHALL 至少包含：
 - **WHEN** 用户启用台词结构或文案维度
 - **THEN** 系统应用句长、段落职责、修辞类别和标题模式生成全新文本
 - **THEN** 输出不得复制借鉴视频中的独特连续表达
+
+#### Scenario: 借鉴视频包含强促销承诺
+- **WHEN** 借鉴视频使用奖励、人数、限时或背书主张建立转化
+- **THEN** StyleProfile 只保留抽象的说服顺序和 CTA 节奏
+- **THEN** 系统不得把对应商业事实或承诺迁移到新脚本、标题、封面或 CTA
 
 ### Requirement: 隔离参考原始内容与生成输入
 Script、Title、Speech、Cover 和 Render 阶段 SHALL 只接收受限 StyleProfile、源视频事实和用户配置，MUST NOT 接收参考视频原始帧、音频、完整转写或 OCR 文本。每个脚本段落 SHALL 引用源视频 evidence ID。

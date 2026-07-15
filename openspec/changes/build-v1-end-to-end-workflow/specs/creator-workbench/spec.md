@@ -11,6 +11,13 @@ Web 应用 SHALL 提供 Dashboard、Upload、Task List、Task Detail、Export、
 ### Requirement: 提供可恢复上传界面
 Upload 页面 SHALL 展示服务端返回的格式、大小和时长限制，并 SHALL 展示真实字节进度、速度、剩余时间、取消和失败恢复。
 
+Upload 页面 SHALL 在创建 Project 前收集版本化 PromotionBrief，包括 H5 游戏名称、目标人群和目标平台，并 SHALL 明确玩法与结果主张只来自源视频证据。
+
+#### Scenario: 填写达人推广 Brief
+- **WHEN** 用户创建 H5 小游戏推广任务
+- **THEN** 页面要求填写游戏名称、目标人群并至少选择一个目标平台
+- **THEN** 页面不提供“保证转化率”或自由填写虚假奖励、收益与玩法主张的字段
+
 #### Scenario: 上传过程中刷新页面
 - **WHEN** 用户刷新存在有效 UploadSession 的页面
 - **THEN** Web 从 API 恢复 Project 和上传状态并提供继续或重新上传动作
@@ -48,6 +55,7 @@ Export 页面 SHALL 展示质检状态、视频规格、文件大小、封面、
 #### Scenario: 导出可用
 - **WHEN** Export 通过质检
 - **THEN** 用户可请求短期下载 URL，并可复制每个平台标题
+- **THEN** 页面展示 Hook、CTA、主张 evidence 和推广就绪检查，不把通过状态表述为转化保证
 
 ### Requirement: 实现完整交互状态
 每个异步区域 SHALL 实现 Loading、Empty、Error、Success、Disabled 和 Cancelled 状态，且表单错误 MUST 位于对应字段下方。
@@ -70,4 +78,3 @@ Web 应用 SHALL 遵循 `docs/ui-guidelines.md` 的主题、颜色、尺寸、�
 #### Scenario: 仅键盘完成核心流程
 - **WHEN** 用户不使用指针设备完成上传、筛选、进入任务、重试和下载
 - **THEN** 所有操作均可到达和触发，焦点清晰，图标按钮具有 Tooltip 和可访问名称
-

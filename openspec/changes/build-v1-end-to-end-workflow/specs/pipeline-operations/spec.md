@@ -3,10 +3,17 @@
 ### Requirement: PostgreSQL 持久化流水线事实
 系统 SHALL 在 PostgreSQL 中持久化 PipelineRun、StageRun、配置快照、依赖关系、错误和产物引用。Redis 和 BullMQ MUST NOT 成为业务状态事实来源。
 
+PipelineRun 配置快照 SHALL 完整冻结 Project 的版本化 PromotionBrief，并 SHALL 将其纳入相关阶段输入哈希。
+
 #### Scenario: 启动完整运行
 - **WHEN** 已校验 Project 启动生成
 - **THEN** 系统创建不可变 PipelineRun 配置快照和初始 StageRun
 - **THEN** UI 可在 Redis 不可用时读取最后持久化状态
+
+#### Scenario: 启动 H5 推广运行
+- **WHEN** Project 包含有效 PromotionBrief 且源视频已完成上传
+- **THEN** PipelineRun 快照完整保存相同 Brief 与目标平台顺序
+- **THEN** Project 后续变化不影响当前运行的受众、平台和转化目标
 
 ### Requirement: 动态规划阶段依赖
 系统 SHALL 按阶段依赖调度媒体接入、分析、Clip、Variant、生成、合成、质检和导出，并 SHALL 在高光结果产生后受限扇出后续任务。
@@ -78,4 +85,3 @@
 - **WHEN** 客户端携带最后事件 ID 重新连接
 - **THEN** API 从持久化事件补发缺失状态后继续推送实时事件
 - **THEN** API 不伪造无法可靠计算的 AI 或 FFmpeg 百分比
-

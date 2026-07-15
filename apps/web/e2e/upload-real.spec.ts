@@ -14,6 +14,9 @@ test('browser uploads source and authorized reference directly to object storage
 
   await page.goto('/upload');
   await page.getByRole('textbox', { name: '项目名称' }).fill(`浏览器直传-${Date.now()}`);
+  await page.getByRole('textbox', { name: '游戏名称' }).fill('合成大作战');
+  await page.getByRole('textbox', { name: '目标受众' }).fill('喜欢轻量合成玩法的休闲玩家');
+  await page.getByRole('checkbox', { name: '抖音' }).check();
   await page.getByLabel('选择源游戏录屏').setInputFiles(sourceFixture);
   await page.getByLabel('选择借鉴视频（可选）').setInputFiles(referenceFixture);
   await page.getByRole('checkbox', { name: /确认拥有借鉴视频的使用权/ }).check();

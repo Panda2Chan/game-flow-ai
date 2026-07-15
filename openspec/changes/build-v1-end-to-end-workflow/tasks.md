@@ -20,6 +20,7 @@
 - [x] 2.7 建立 Repository 公共接口和真实 PostgreSQL 集成测试；验证内部 Prisma model 重命名不影响通过应用接口表达的行为测试。
 - [x] 2.8 增加数据库迁移、种子和测试库重置命令；验证空库迁移、重复 seed 和测试隔离均可重复执行。
 - [x] 2.9 创建 ReferenceStyleProfile、ReferenceStyleEvidence、OriginalityAssessment 和权利确认字段；验证画像不可变、确认版本可审计、参考内容字段受限且 assessment 可关联 Variant。
+- [x] 2.10 增加严格版本化 PromotionBrief，覆盖 H5 游戏名称、目标人群、目标平台和打开游戏目标；验证 Project API、JSON 持久化、PipelineRun 快照与输入哈希一致，且拒绝未知奖励或效果字段。
 
 ## 3. 对象存储与媒体接入
 
@@ -34,7 +35,7 @@
 
 ## 4. 可恢复流水线编排
 
-- [ ] 4.1 先通过 PipelineService 公共接口测试 StageRun 合法状态转换、失败阻断、跳过和聚合状态，再实现状态机。
+- [x] 4.1 先通过 PipelineService 公共接口测试 StageRun 合法状态转换、失败阻断、跳过和聚合状态，再实现状态机。
 - [x] 4.2 实现 PipelineRun 配置快照和初始 `probe-and-validate` 规划；验证相同启动请求不会创建重复运行。
 - [x] 4.3 实现事务性 JobDispatch 写入与 Dispatcher 入队，业务逻辑 job ID 使用 `stageRunId:attempt`，BullMQ 传输 ID 使用其确定性无冒号编码；验证数据库提交后 Redis 暂时失败仍可用相同 ID 补投。
 - [x] 4.4 实现共享 WorkerRunner 的条件领取、租约、心跳、取消检查和完成事务；用两个并发 Worker 验证只有一个能提交有效结果。
@@ -84,6 +85,7 @@
 - [x] 7.9 实现 `build-reference-guided-plan`，将源 Highlight/evidence 与用户确认的 StyleProfile 维度组合为脚本和文案约束；验证开头、节奏、台词结构和文案借鉴不迁移参考事实。
 - [x] 7.10 实现版本化 OriginalityAssessment，执行 NFKC、连续片段、中文 n-gram、最长公共子串、整句和白名单检查；验证首次超限只重写一次，仍超限时在 TTS 前阻断 Variant。
 - [x] 7.11 实现 VoiceStylePresetResolver，将语速、能量、停顿、重音和情绪映射到受控 voice catalog；验证 SpeechProvider 无法接收参考音频、speaker embedding 或真人身份。
+- [ ] 7.12 实现 H5 推广时刻排序、`HOOK -> BUILD -> PAYOFF -> CTA` 转化叙事和 ClaimEvidence 检查；验证玩法、奖励、难度和结果主张均引用源 evidence，误导性表达在 TTS 前阻断。
 
 ## 8. 视频合成、质检与导出
 
@@ -109,6 +111,7 @@
 - [x] 9.9 完成键盘、焦点、Tooltip、`aria-label`、reduced motion 和表单语义；验证 axe 无 Critical 或 Serious 问题。
 - [x] 9.10 执行 UI 文案与设计预检，清除营销空话、AI 紫色、卡片嵌套、伪进度、按钮换行和非语义装饰；保存三视口双主题截图作为验证产物。
 - [ ] 9.11 实现 StyleProfile 摘要、置信度、证据时间段、借鉴维度选择、已支持/不支持特征和 OriginalityAssessment 界面；验证失败时提供重试、替换或显式标准模式且不使用“完全复刻”表述。
+- [ ] 9.12 实现 PromotionBrief、推广叙事和达人任务交付检查界面；验证用户可确认 H5 游戏、受众、目标平台、Hook、CTA 和主张 evidence，且页面不展示转化率保证。
 
 ## 10. 可观测性、安全与生命周期
 
@@ -139,3 +142,4 @@
 - [ ] 12.7 完成非开发者演示验收，确认从上传到下载可独立操作，任一失败均有原因和恢复动作，并在通过后启用 `PIPELINE_V1_ENABLED`。
 - [ ] 12.8 增加“源视频 + 借鉴视频 -> StyleProfile -> 用户确认维度 -> 原创生成 -> OriginalityAssessment -> 导出”Fake AI E2E；验证最终画面与音频 lineage 不含参考 Asset。
 - [ ] 12.9 增加权利未确认、无音轨、低置信度、提示词注入、照抄台词、请求真人声音、原创化失败和授权撤回矩阵测试；验证每种场景明确拒绝或可解释降级。
+- [ ] 12.10 增加 H5 达人推广黄金路径和误导性内容矩阵；验证 PromotionBrief 冻结、前 3 秒 Hook、玩法/挑战/回报/CTA 结构、目标平台推广包以及虚假奖励、收益、榜单、人数、紧迫性和背书拒绝行为。

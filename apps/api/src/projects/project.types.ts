@@ -1,8 +1,6 @@
-export type ProjectConfig = {
-  targetDurationsSeconds: (15 | 30 | 45 | 60)[];
-  scriptStyle: 'ENERGETIC' | 'TACTICAL' | 'HUMOROUS' | 'STORYTELLING' | 'CONCISE';
-  maxVariants: number;
-};
+import type { CreateProjectInput } from '@gameflow/contracts';
+
+export type ProjectConfig = Omit<CreateProjectInput, 'name'>;
 
 export type ProjectView = {
   id: string;

@@ -1,6 +1,6 @@
 ## Context
 
-GameFlow AI 当前仓库只有 OpenSpec、README 和 UI 规范，没有应用代码、数据模型或运行环境。V1 必须从零建立一条真实可运行的媒体生产链路，同时满足大文件直传、长任务异步执行、动态任务扇出、AI 结果不确定、FFmpeg 资源密集和失败后可恢复等约束。
+GameFlow AI 的核心业务是为 H5 小游戏的社媒达人推广任务生成转化型视频。V1 必须建立一条真实可运行的媒体生产链路，同时把“让观看者想立即试玩”落成可验证的推广结构，并满足大文件直传、长任务异步执行、动态任务扇出、AI 结果不确定、FFmpeg 资源密集和失败后可恢复等约束。
 
 主要参与者包括内容创作者、前端应用、NestJS API、AI Worker、Media Worker、PostgreSQL、Redis/BullMQ、S3 兼容对象存储和 OpenAI。V1 面向单工作区或受保护的私有部署，不承担公网多租户 SaaS 的身份与权限管理。
 
@@ -11,6 +11,8 @@ GameFlow AI 当前仓库只有 OpenSpec、README 和 UI 规范，没有应用代
 **Goals:**
 
 - 从浏览器上传真实 MP4、MOV，到下载通过质检的 1080 x 1920 MP4、PNG、SRT/ASS 和平台标题。
+- 通过版本化 PromotionBrief 固定游戏名称、H5 类目、目标人群、目标平台和打开游戏的转化目标。
+- 从源视频证据生成 Hook、玩法/挑战、反馈/回报和 CTA 结构完整的达人推广素材。
 - 支持一条可选借鉴视频，将其抽象风格画像用于开头、节奏、旁白、台词结构、文案和画面表达，同时保证生成事实与最终媒体来自源视频。
 - 允许 Web、API、AI Worker 和 Media Worker 独立运行、重启和扩缩容。
 - 使每个阶段可追踪、幂等、有限重试、可取消，并能从失败阶段继续。
@@ -29,6 +31,8 @@ GameFlow AI 当前仓库只有 OpenSpec、README 和 UI 规范，没有应用代
 - 不复制借鉴视频的画面、音轨、字幕、逐字台词、标题或独特口号，不克隆参考说话人的声音或身份。
 - 不实现多参考视频融合、第三方 URL 抓取、DRM 绕过、水印移除或法律意义上的侵权判断。
 - 不把高光分析描述为无需人工检查即可发布的最终判断。
+- 不实现真实转化率预测、自动投放、发布归因或达人任务结算，也不把推广就绪检查描述为效果保证。
+- 不允许 PromotionBrief 或借鉴视频成为虚构玩法、奖励、收益、榜单、人数、紧迫性或背书的事实来源。
 
 ## Decisions
 
@@ -76,7 +80,7 @@ ObservabilityModule  HealthModule
 
 | 实体 | 关键职责 |
 | --- | --- |
-| `Project` | 用户可见的一次视频创作项目和聚合状态 |
+| `Project` | 用户可见的一次视频创作项目、PromotionBrief 和聚合状态 |
 | `UploadSession` | 分片上传生命周期、对象键和完成信息 |
 | `Asset` | 私有对象引用、类型、checksum、媒体元数据和生命周期 |
 | `ProjectAsset` | Asset 在 Project 中的 `SOURCE_VIDEO` 或 `REFERENCE_VIDEO` 角色及权利确认 |
@@ -94,6 +98,8 @@ ObservabilityModule  HealthModule
 | `ReferenceStyleEvidence` | 风格结论的时间码、抽象描述和置信度，不保存可复用原文 |
 | `OriginalityAssessment` | 文本重合、声音来源、Asset lineage 和重写决策 |
 | `Export` | 编码预设、质检结果和最终下载 Asset |
+
+`PromotionBrief` 作为 `Project.configJson` 中的严格版本化对象保存，并完整冻结到 `PipelineRun.configSnapshotJson`。V1 字段仅包含 `schemaVersion`、`gameName`、固定 `H5_MINI_GAME` 类目、固定 `OPEN_H5_GAME` 转化目标、`targetAudience` 和 `targetPlatforms`。玩法卖点不由 Brief 自由输入，必须从源视频 evidence 提取。
 
 StageRun 唯一约束使用：
 
@@ -142,7 +148,9 @@ Reconciler 周期扫描以下异常：
        -> extract-reference-style-profile
 
 analyze-highlights + optional StyleProfileVersion
+  -> rank-promotion-moments
   -> build-reference-guided-plan
+  -> build-promotion-narrative
   -> plan-variants
        └── per Highlight / Variant
             ├── cut-clip
@@ -151,7 +159,8 @@ analyze-highlights + optional StyleProfileVersion
                  ├── generate-platform-titles            ├── finalize-package
                  └── select/generate-cover -> render-cover│
             cut-clip + voice + subtitles -> compose -> quality-check
-            -> asset-lineage-check -> downloadable-export
+            -> claim-evidence-check -> asset-lineage-check
+            -> promotion-package-check -> downloadable-export
 ```
 
 高光分析完成前不能预建完整 BullMQ Flow，因为候选数量未知。Planner 在每个边界根据数据库结果动态创建下一批 StageRun，并在创建前执行高光数、目标时长、脚本风格和最大 Variant 数限制。
@@ -160,7 +169,7 @@ analyze-highlights + optional StyleProfileVersion
 
 当用户选择参考引导模式时，StyleProfile 失败不得静默降级。用户必须显式重试、替换借鉴视频或创建不使用参考视频的新 PipelineRun。V1 每个 PipelineRun 最多绑定一个 StyleProfileVersion。
 
-用户上传时选择目标时长与脚本风格。UI 在上传确认后调用 `POST /v1/projects/:projectId/runs` 启动运行，避免仅完成上传就产生不可撤销的 AI 费用。
+用户上传时填写 PromotionBrief，并选择目标时长与脚本风格。UI 在上传确认后调用 `POST /v1/projects/:projectId/runs` 启动运行，避免仅完成上传就产生不可撤销的 AI 费用。PromotionBrief 只影响受众、平台和 CTA 方向，不得覆盖源视频事实。
 
 V1 每个 Variant 只生成一种脚本、配音和封面。五个平台标题属于 PlatformPackage 元数据，不会触发五次相同视频渲染。
 
@@ -195,6 +204,7 @@ REST API 只负责控制面：创建 Project、上传会话、运行、查询、
 
 ```text
 POST   /v1/projects
+       body.promotionBrief = required H5 campaign context
 GET    /v1/projects
 GET    /v1/projects/:projectId
 
@@ -249,6 +259,8 @@ ReferenceStyleAnalysisProvider
 高光分析不直接上传长视频。Media Worker 先生成带源时间码的场景帧、周期帧和音轨，AI Worker 使用转写、帧和媒体摘要生成结构化 Highlight。
 
 Fake Provider 返回符合相同 Schema 的确定性 fixture。Fake Speech 返回可解码的短音频 Asset 和已知时间轴，使真实 FFmpeg 仍能完成合成和质检。真实 OpenAI 测试只在显式开关和凭证存在时运行。
+
+PromotionBrief 作为结构化、不可信的创作约束进入 Highlight、Script、Title 和 Cover 输入。它可以改变候选排序、叙述对象和平台表达，但不能提供玩法事实。生成脚本必须形成 `HOOK -> BUILD -> PAYOFF -> CTA`，其中玩法、奖励、难度和结果主张必须引用源 evidence ID；缺少证据时删除主张而不是补写想象内容。
 
 选择 Provider 端口而不是在业务服务中直接调用 SDK，是为了控制测试成本、供应商变化和结构化输出失败。
 
@@ -309,7 +321,9 @@ TanStack Query 管理 REST 快照。SSE 事件只更新或失效对应 run、sta
 - 视频、缩略图、时间轴、工具栏和状态区域使用稳定尺寸。
 - 所有异步区域覆盖 Loading、Empty、Error、Success、Disabled、Cancelled。
 - Upload 明确区分必需的源游戏录屏与可选借鉴视频，显示“仅提取抽象风格，不复制原画面、原声或原台词”的用途说明和权利确认。
+- Upload 要求填写 H5 游戏名称、目标人群和目标平台，并明确“玩法卖点从源视频识别，不生成虚假奖励或效果承诺”。
 - Task Detail 展示 StyleProfile 摘要、置信度、证据时间段、已应用和不支持的维度，以及 OriginalityAssessment 的可解释结果。
+- Task Detail 与 Export 展示推广叙事结构、主张 evidence、CTA 和推广就绪检查结果。
 - 375 x 812、768 x 1024、1440 x 900 明确适配。
 - 核心流程可仅用键盘完成，并支持 reduced motion。
 
@@ -332,6 +346,7 @@ V1 不实现应用级多用户权限。远程部署 MUST 位于受保护的私�
 - Worker 测试使用小型固定视频、无音轨视频、损坏容器、VFR 和静音 fixture。
 - 参考引导测试覆盖无音轨、低置信度、权利未确认、提示词注入、文本照抄、真人声音请求、撤回和 lineage 违规。
 - Playwright 黄金路径使用 Fake AI 与真实 FFmpeg，从上传到下载 MP4、PNG、SRT/ASS 和标题。
+- H5 推广黄金路径验证 PromotionBrief 快照、Hook/CTA、玩法主张 evidence 和误导性内容拒绝矩阵。
 - 故障注入覆盖 Worker 终止、重复 job、Redis 清空、API 重启、取消和局部重跑。
 - 真实 OpenAI 冒烟测试默认关闭，只在提供显式凭证和预算限制时运行。
 - UI 检查覆盖三种视口、双主题、键盘、axe 和所有异步状态。
@@ -360,6 +375,7 @@ V1 不实现应用级多用户权限。远程部署 MUST 位于受保护的私�
 - **参考媒体误入最终成片**：渲染器只接受 SOURCE_VIDEO lineage，Export 前执行独立 lineage 硬校验。
 - **参考分析增加费用与时延**：双分支并行、StyleProfile 输入哈希缓存、开头必采加分层抽帧，并在外部调用前执行预算限制。
 - **用户误解“原创性通过”含义**：UI 只展示产品风险检查结果，不表述为法律保证或绝对不侵权。
+- **转化目标诱发夸大主张**：Brief 不接收自由玩法事实，生成事实只来自源 evidence，并通过确定性 claim-evidence-check 拒绝虚假奖励、收益、背书和紧迫性。
 - **BullMQ 编排需要自建可靠投递层**：增加少量数据库模型和后台轮询，换取可恢复性；出现跨天审批或复杂补偿时再迁移 Temporal。
 - **无应用级身份系统限制部署范围**：V1 仅允许受保护私有部署，公网 SaaS 必须先创建独立身份与权限 change。
 

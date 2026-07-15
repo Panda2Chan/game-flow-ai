@@ -84,18 +84,63 @@ export const targetDurationSecondsSchema = z.union([
   z.literal(60),
 ]);
 
-export const createProjectInputSchema = z.object({
-  name: z.string().trim().min(1).max(80),
-  targetDurationsSeconds: z
-    .array(targetDurationSecondsSchema)
+export const platformSchema = z.enum([
+  'DOUYIN',
+  'KUAISHOU',
+  'BILIBILI',
+  'XIAOHONGSHU',
+  'WECHAT_CHANNELS',
+]);
+export type Platform = z.infer<typeof platformSchema>;
+
+const singleLineTextSchema = (maxLength: number) =>
+  z
+    .string()
+    .trim()
     .min(1)
-    .max(4)
-    .refine((values) => new Set(values).size === values.length, {
-      message: 'target durations must be unique',
-    }),
-  scriptStyle: scriptStyleSchema,
-  maxVariants: z.number().int().min(1).max(8),
-});
+    .max(maxLength)
+    .refine(
+      (value) =>
+        [...value].every((character) => {
+          const codePoint = character.codePointAt(0)!;
+          return codePoint > 31 && codePoint !== 127;
+        }),
+      'must be a single line without control characters',
+    );
+
+export const promotionBriefSchema = z
+  .object({
+    schemaVersion: z.literal('1'),
+    gameName: singleLineTextSchema(80),
+    gameCategory: z.literal('H5_MINI_GAME'),
+    conversionObjective: z.literal('OPEN_H5_GAME'),
+    targetAudience: singleLineTextSchema(160),
+    targetPlatforms: z
+      .array(platformSchema)
+      .min(1)
+      .max(5)
+      .refine((values) => new Set(values).size === values.length, {
+        message: 'target platforms must be unique',
+      }),
+  })
+  .strict();
+export type PromotionBrief = z.infer<typeof promotionBriefSchema>;
+
+export const createProjectInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    targetDurationsSeconds: z
+      .array(targetDurationSecondsSchema)
+      .min(1)
+      .max(4)
+      .refine((values) => new Set(values).size === values.length, {
+        message: 'target durations must be unique',
+      }),
+    scriptStyle: scriptStyleSchema,
+    maxVariants: z.number().int().min(1).max(8),
+    promotionBrief: promotionBriefSchema,
+  })
+  .strict();
 export type CreateProjectInput = z.infer<typeof createProjectInputSchema>;
 
 export const createUploadInputSchema = z.object({
@@ -150,15 +195,6 @@ export const pipelineErrorSchema = z.object({
     .optional(),
 });
 export type PipelineError = z.infer<typeof pipelineErrorSchema>;
-
-export const platformSchema = z.enum([
-  'DOUYIN',
-  'KUAISHOU',
-  'BILIBILI',
-  'XIAOHONGSHU',
-  'WECHAT_CHANNELS',
-]);
-export type Platform = z.infer<typeof platformSchema>;
 
 export const originalityDecisionSchema = z.enum(['PASS', 'REWRITE_REQUIRED', 'BLOCKED']);
 export type OriginalityDecision = z.infer<typeof originalityDecisionSchema>;

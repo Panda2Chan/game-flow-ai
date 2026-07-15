@@ -49,4 +49,33 @@ describe('computeStageInputHash', () => {
   it('returns a lowercase SHA-256 digest', () => {
     expect(computeStageInputHash(baseInput)).toMatch(/^[a-f0-9]{64}$/);
   });
+
+  it('changes when the frozen promotion audience changes', () => {
+    const promotionBrief = {
+      schemaVersion: '1',
+      gameName: '合成大作战',
+      gameCategory: 'H5_MINI_GAME',
+      conversionObjective: 'OPEN_H5_GAME',
+      targetAudience: '喜欢轻量合成玩法的休闲玩家',
+      targetPlatforms: ['DOUYIN'],
+    };
+    const withPromotionBrief = {
+      ...baseInput,
+      runParameters: { configSnapshot: { project: { promotionBrief } } },
+    };
+    const withChangedAudience = {
+      ...withPromotionBrief,
+      runParameters: {
+        configSnapshot: {
+          project: {
+            promotionBrief: { ...promotionBrief, targetAudience: '喜欢策略挑战的核心玩家' },
+          },
+        },
+      },
+    };
+
+    expect(computeStageInputHash(withChangedAudience)).not.toBe(
+      computeStageInputHash(withPromotionBrief),
+    );
+  });
 });

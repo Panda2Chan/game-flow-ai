@@ -176,6 +176,37 @@ export type CreateStageRunParams = {
   stageVersion: string;
 };
 
+export type CreateStageRunDependencyParams = {
+  dependsOnStageRunId: string;
+  stageRunId: string;
+};
+
+export type StageRunWithDependenciesRecord = {
+  dependencies: StageRunRecord[];
+  stage: StageRunRecord;
+};
+
+export type QueueStageRunWithDispatchParams = {
+  eventType: string;
+  payload: JsonValue;
+  queueName: string;
+  stageRunId: string;
+};
+
+export type TransitionStageRunParams = {
+  eventType: string;
+  expectedStatus: StageRunRecord['status'];
+  nextStatus: StageRunRecord['status'];
+  occurredAt: Date;
+  stageRunId: string;
+};
+
+export type UpdatePipelineRunStatusParams = {
+  occurredAt: Date;
+  pipelineRunId: string;
+  status: PipelineRunRecord['status'];
+};
+
 export type CreateJobDispatchParams = {
   attempt: number;
   payload: JsonValue;

@@ -63,6 +63,14 @@ describe('Projects HTTP API', () => {
       targetDurationsSeconds: [15, 30],
       scriptStyle: 'ENERGETIC',
       maxVariants: 4,
+      promotionBrief: {
+        schemaVersion: '1',
+        gameName: '合成大作战',
+        gameCategory: 'H5_MINI_GAME',
+        conversionObjective: 'OPEN_H5_GAME',
+        targetAudience: '喜欢轻量合成玩法的休闲玩家',
+        targetPlatforms: ['DOUYIN', 'WECHAT_CHANNELS'],
+      },
     };
 
     const first = await request(app.getHttpServer())
@@ -77,7 +85,33 @@ describe('Projects HTTP API', () => {
       .expect(201);
 
     expect(repeated.body.id).toBe(first.body.id);
-    expect(first.body).toMatchObject({ name: '夏季赛高光' });
+    expect(first.body).toMatchObject({
+      name: '夏季赛高光',
+      config: { promotionBrief: body.promotionBrief },
+    });
+  });
+
+  it('在持久化前拒绝未定义的推广承诺', async () => {
+    await request(app.getHttpServer())
+      .post('/v1/projects')
+      .set('Idempotency-Key', 'project-with-claim')
+      .send({
+        name: '违规承诺',
+        targetDurationsSeconds: [30],
+        scriptStyle: 'ENERGETIC',
+        maxVariants: 1,
+        promotionBrief: {
+          schemaVersion: '1',
+          gameName: '合成大作战',
+          gameCategory: 'H5_MINI_GAME',
+          conversionObjective: 'OPEN_H5_GAME',
+          targetAudience: '休闲玩家',
+          targetPlatforms: ['DOUYIN'],
+          guaranteedReward: '登录必得 100 元',
+        },
+      })
+      .expect(400)
+      .expect(({ body }) => expect(body.code).toBe('PROJECT_CONFIG_INVALID'));
   });
 
   it('rejects missing idempotency keys and invalid project limits', async () => {

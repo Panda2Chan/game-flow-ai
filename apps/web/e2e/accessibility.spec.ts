@@ -27,6 +27,12 @@ test('upload configuration follows a stable keyboard path', async ({ page }) => 
   await page.keyboard.press('Tab');
   await expect(page.getByRole('combobox', { name: '文案风格' })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('textbox', { name: '游戏名称' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('textbox', { name: '目标受众' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('checkbox', { name: '抖音' })).toBeFocused();
+  for (let index = 0; index < 5; index += 1) await page.keyboard.press('Tab');
   await expect(page.getByLabel('选择源游戏录屏')).toBeFocused();
 });
 

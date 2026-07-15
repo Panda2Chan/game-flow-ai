@@ -22,6 +22,7 @@ import type {
   CreateProjectParams,
   CreateReferenceStyleProfileParams,
   CreateStageRunParams,
+  CreateStageRunDependencyParams,
   CreateStageWithDispatchParams,
   CreateUploadSessionParams,
   CreateUploadControlSessionParams,
@@ -38,6 +39,7 @@ import type {
   PipelineRunRecord,
   PromptTemplateRecord,
   PromptVersionRecord,
+  QueueStageRunWithDispatchParams,
   ProjectCursor,
   ProjectPage,
   ProjectRecord,
@@ -45,8 +47,11 @@ import type {
   ReferenceStyleProfileRecord,
   ReferenceRightsRecord,
   StageRunRecord,
+  StageRunWithDependenciesRecord,
   StageLeaseRecord,
   StageWithDispatchRecord,
+  TransitionStageRunParams,
+  UpdatePipelineRunStatusParams,
   UploadSessionRecord,
   UploadControlSessionRecord,
   VariantRecord,
@@ -74,6 +79,7 @@ export type GameFlowRepository = {
     input: CreateReferenceStyleProfileParams,
   ): Promise<ReferenceStyleProfileRecord>;
   createStageRun(input: CreateStageRunParams): Promise<StageRunRecord>;
+  createStageRunDependency(input: CreateStageRunDependencyParams): Promise<void>;
   createStageWithDispatch(input: CreateStageWithDispatchParams): Promise<StageWithDispatchRecord>;
   createUploadSession(input: CreateUploadSessionParams): Promise<UploadSessionRecord>;
   createUploadControlSession(
@@ -89,13 +95,18 @@ export type GameFlowRepository = {
     projectId: string,
     role: CreateUploadControlSessionParams['role'],
   ): Promise<UploadControlSessionRecord | null>;
+  getStageRunWithDependencies(stageRunId: string): Promise<StageRunWithDependenciesRecord | null>;
   getUploadSession(uploadId: string): Promise<UploadControlSessionRecord | null>;
   getVariant(variantId: string): Promise<VariantRecord | null>;
   heartbeatStageRun(input: HeartbeatStageRunParams): Promise<boolean>;
   isStageCancellationRequested(stageRunId: string): Promise<boolean>;
+  listVariantStatuses(pipelineRunId: string): Promise<VariantStatus[]>;
   listProjects(input: { cursor?: ProjectCursor; limit: number }): Promise<ProjectPage>;
   markDispatchFailed(input: MarkDispatchFailedParams): Promise<JobDispatchRecord>;
   markDispatchSucceeded(input: MarkDispatchSucceededParams): Promise<JobDispatchRecord>;
+  queueStageRunWithDispatch(
+    input: QueueStageRunWithDispatchParams,
+  ): Promise<StageWithDispatchRecord>;
   setUploadSessionStatus(
     uploadId: string,
     status: 'CANCELLED' | 'EXPIRED' | 'FAILED' | 'UPLOADING',
@@ -107,6 +118,8 @@ export type GameFlowRepository = {
   ): Promise<UploadControlSessionRecord>;
   recordGeneration(input: RecordGenerationParams): Promise<GenerationAuditRecord>;
   updateVariantStatus(variantId: string, status: VariantStatus): Promise<VariantRecord>;
+  transitionStageRun(input: TransitionStageRunParams): Promise<StageRunRecord>;
+  updatePipelineRunStatus(input: UpdatePipelineRunStatusParams): Promise<PipelineRunRecord>;
   withdrawProjectReference(
     projectId: string,
     withdrawnAt: Date,
@@ -598,6 +611,209 @@ export class PrismaGameFlowRepository implements GameFlowRepository {
       }
       throw error;
     }
+  }
+
+  async createStageRunDependency(input: CreateStageRunDependencyParams): Promise<void> {
+    if (input.stageRunId === input.dependsOnStageRunId) {
+      throw new RepositoryValidationError('A stage cannot depend on itself');
+    }
+
+    await this.client.$transaction(async (transaction) => {
+      const stages = await transaction.stageRun.findMany({
+        select: { id: true, pipelineRunId: true },
+        where: { id: { in: [input.stageRunId, input.dependsOnStageRunId] } },
+      });
+      if (stages.length !== 2) {
+        throw new RepositoryNotFoundError('Stage dependency references a missing stage');
+      }
+      if (stages[0]!.pipelineRunId !== stages[1]!.pipelineRunId) {
+        throw new RepositoryValidationError('Stage dependencies must belong to the same run');
+      }
+      await transaction.stageRunDependency.upsert({
+        create: input,
+        update: {},
+        where: {
+          stageRunId_dependsOnStageRunId: input,
+        },
+      });
+    });
+  }
+
+  async getStageRunWithDependencies(
+    stageRunId: string,
+  ): Promise<StageRunWithDependenciesRecord | null> {
+    const record = await this.client.stageRun.findUnique({
+      select: {
+        ...stageRunSelect,
+        dependencies: {
+          select: { dependsOnStageRun: { select: stageRunSelect } },
+        },
+      },
+      where: { id: stageRunId },
+    });
+    if (!record) return null;
+
+    const { dependencies, ...stage } = record;
+    return {
+      dependencies: dependencies.map(({ dependsOnStageRun }) => dependsOnStageRun),
+      stage,
+    };
+  }
+
+  async transitionStageRun(input: TransitionStageRunParams): Promise<StageRunRecord> {
+    if (!input.eventType.trim()) {
+      throw new RepositoryValidationError('Stage transition event type is required');
+    }
+
+    return this.client.$transaction(async (transaction) => {
+      const terminal = ['CANCELLED', 'FAILED', 'SKIPPED', 'SUCCEEDED'].includes(input.nextStatus);
+      const updated = await transaction.stageRun.updateMany({
+        data: {
+          ...(terminal ? { completedAt: input.occurredAt } : {}),
+          ...(input.nextStatus === 'QUEUED' ? { queuedAt: input.occurredAt } : {}),
+          ...(input.nextStatus === 'RUNNING' ? { startedAt: input.occurredAt } : {}),
+          status: input.nextStatus,
+        },
+        where: { id: input.stageRunId, status: input.expectedStatus },
+      });
+      if (updated.count !== 1) {
+        const exists = await transaction.stageRun.findUnique({
+          select: { id: true },
+          where: { id: input.stageRunId },
+        });
+        if (!exists) throw new RepositoryNotFoundError('Stage run does not exist');
+        throw new RepositoryConflictError('Stage status changed before transition');
+      }
+
+      const stage = await transaction.stageRun.findUnique({
+        select: stageRunSelect,
+        where: { id: input.stageRunId },
+      });
+      if (!stage) throw new RepositoryConflictError('Transitioned stage run could not be read');
+      await transaction.pipelineEvent.create({
+        data: {
+          payloadJson: toInputJson({
+            from: input.expectedStatus,
+            status: input.nextStatus,
+          }),
+          pipelineRunId: stage.pipelineRunId,
+          stageRunId: stage.id,
+          type: input.eventType,
+        },
+      });
+      return stage;
+    });
+  }
+
+  async queueStageRunWithDispatch(
+    input: QueueStageRunWithDispatchParams,
+  ): Promise<StageWithDispatchRecord> {
+    if (!input.queueName.trim() || !input.eventType.trim()) {
+      throw new RepositoryValidationError('Queue name and dispatch event type are required');
+    }
+
+    return this.client.$transaction(async (transaction) => {
+      const queuedAt = new Date();
+      const updated = await transaction.stageRun.updateMany({
+        data: { queuedAt, status: 'QUEUED' },
+        where: {
+          id: input.stageRunId,
+          pipelineRun: { cancelRequestedAt: null },
+          status: 'PENDING',
+        },
+      });
+      const stage = await transaction.stageRun.findUnique({
+        select: stageRunSelect,
+        where: { id: input.stageRunId },
+      });
+      if (!stage) throw new RepositoryNotFoundError('Stage run does not exist');
+
+      if (updated.count !== 1) {
+        const existing = await transaction.jobDispatch.findUnique({
+          select: { ...jobDispatchSelect, payloadJson: true },
+          where: { stageRunId_attempt: { attempt: stage.attempt, stageRunId: stage.id } },
+        });
+        if (
+          stage.status !== 'QUEUED' ||
+          !existing ||
+          existing.queueName !== input.queueName ||
+          canonicalJson(existing.payloadJson as JsonValue) !== canonicalJson(input.payload)
+        ) {
+          throw new RepositoryConflictError('Stage cannot be queued from its current state');
+        }
+        const { payloadJson: _payloadJson, ...dispatch } = existing;
+        return { dispatch, stage };
+      }
+
+      const dispatch = await transaction.jobDispatch.create({
+        data: {
+          attempt: stage.attempt,
+          jobId: `${stage.id}:${stage.attempt}`,
+          payloadJson: toInputJson(input.payload),
+          queueName: input.queueName,
+          stageRunId: stage.id,
+        },
+        select: jobDispatchSelect,
+      });
+      await transaction.pipelineEvent.create({
+        data: {
+          payloadJson: toInputJson({
+            jobId: dispatch.jobId,
+            queueName: dispatch.queueName,
+            status: dispatch.status,
+          }),
+          pipelineRunId: stage.pipelineRunId,
+          stageRunId: stage.id,
+          type: input.eventType,
+        },
+      });
+      return { dispatch, stage };
+    });
+  }
+
+  async listVariantStatuses(pipelineRunId: string): Promise<VariantStatus[]> {
+    const variants = await this.client.variant.findMany({
+      orderBy: { id: 'asc' },
+      select: { status: true },
+      where: { pipelineRunId },
+    });
+    return variants.map(({ status }) => status);
+  }
+
+  async updatePipelineRunStatus(input: UpdatePipelineRunStatusParams): Promise<PipelineRunRecord> {
+    return this.client.$transaction(async (transaction) => {
+      const existing = await transaction.pipelineRun.findUnique({
+        select: { createdAt: true, startedAt: true },
+        where: { id: input.pipelineRunId },
+      });
+      if (!existing) throw new RepositoryNotFoundError('Pipeline run does not exist');
+      if (input.occurredAt < existing.createdAt) {
+        throw new RepositoryValidationError('Pipeline status time cannot precede run creation');
+      }
+
+      const terminal = ['CANCELLED', 'FAILED', 'PARTIALLY_SUCCEEDED', 'SUCCEEDED'].includes(
+        input.status,
+      );
+      const run = await transaction.pipelineRun.update({
+        data: {
+          ...(terminal ? { completedAt: input.occurredAt } : {}),
+          ...(input.status === 'RUNNING' && existing.startedAt === null
+            ? { startedAt: input.occurredAt }
+            : {}),
+          status: input.status,
+        },
+        select: pipelineRunSelect,
+        where: { id: input.pipelineRunId },
+      });
+      await transaction.pipelineEvent.create({
+        data: {
+          payloadJson: toInputJson({ status: input.status }),
+          pipelineRunId: input.pipelineRunId,
+          type: `PIPELINE_${input.status}`,
+        },
+      });
+      return toPipelineRunRecord(run);
+    });
   }
 
   async createJobDispatch(input: CreateJobDispatchParams): Promise<JobDispatchRecord> {

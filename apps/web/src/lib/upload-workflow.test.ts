@@ -13,6 +13,14 @@ const baseInput = (): UploadWorkflowInput => ({
     targetDurationsSeconds: [30],
     scriptStyle: 'ENERGETIC',
     maxVariants: 1,
+    promotionBrief: {
+      schemaVersion: '1',
+      gameName: '合成大作战',
+      gameCategory: 'H5_MINI_GAME',
+      conversionObjective: 'OPEN_H5_GAME',
+      targetAudience: '喜欢轻量合成玩法的休闲玩家',
+      targetPlatforms: ['DOUYIN', 'WECHAT_CHANNELS'],
+    },
   },
   source: new File(['12345678'], 'source.mp4', { type: 'video/mp4' }),
 });
@@ -67,6 +75,13 @@ describe('createProjectAndUpload', () => {
     expect(progress).toEqual([5, 8]);
     expect(requests[0]).toMatchObject({
       init: { headers: expect.objectContaining({ 'idempotency-key': 'idempotency-1' }) },
+    });
+    expect(JSON.parse(String(requests[0]?.init.body))).toMatchObject({
+      promotionBrief: {
+        conversionObjective: 'OPEN_H5_GAME',
+        gameName: '合成大作战',
+        targetPlatforms: ['DOUYIN', 'WECHAT_CHANNELS'],
+      },
     });
     const completion = requests.find(({ url }) => url.endsWith('/complete'));
     expect(JSON.parse(String(completion?.init.body))).toEqual({

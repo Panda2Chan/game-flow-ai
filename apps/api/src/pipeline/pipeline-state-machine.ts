@@ -34,8 +34,13 @@ export class PipelineStateMachine {
     return next;
   }
 
-  canUnlock(dependencies: readonly StageStatus[]): boolean {
-    return dependencies.every((status) => status === 'SUCCEEDED' || status === 'SKIPPED');
+  canUnlock(
+    dependencies: readonly StageStatus[],
+    options: { allowSkipped?: boolean } = {},
+  ): boolean {
+    return dependencies.every(
+      (status) => status === 'SUCCEEDED' || (options.allowSkipped === true && status === 'SKIPPED'),
+    );
   }
 
   aggregateRun(variants: readonly VariantStatus[]): AggregatedRunStatus {

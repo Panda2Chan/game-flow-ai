@@ -13,6 +13,7 @@ import { useRef, useState } from 'react';
 
 import {
   createProjectAndUpload,
+  type TargetPlatform,
   type UploadProgress,
   type UploadWorkflowInput,
   type UploadWorkflowResult,
@@ -87,6 +88,14 @@ const scriptStyles: Array<{
   { value: 'CONCISE', label: '简洁直接' },
 ];
 
+const targetPlatforms: Array<{ value: TargetPlatform; label: string }> = [
+  { value: 'DOUYIN', label: '抖音' },
+  { value: 'KUAISHOU', label: '快手' },
+  { value: 'BILIBILI', label: '哔哩哔哩' },
+  { value: 'XIAOHONGSHU', label: '小红书' },
+  { value: 'WECHAT_CHANNELS', label: '微信视频号' },
+];
+
 function ProgressRow({ label, progress }: { label: string; progress: UploadProgress | undefined }) {
   const percent = progress
     ? Math.min(100, Math.round((progress.uploadedBytes / progress.totalBytes) * 100))
@@ -118,6 +127,9 @@ export function UploadForm({
   runWorkflow?: UploadWorkflow;
 }) {
   const [projectName, setProjectName] = useState('');
+  const [gameName, setGameName] = useState('');
+  const [targetAudience, setTargetAudience] = useState('');
+  const [selectedPlatforms, setSelectedPlatforms] = useState<TargetPlatform[]>([]);
   const [targetDuration, setTargetDuration] = useState(30);
   const [scriptStyle, setScriptStyle] =
     useState<UploadWorkflowInput['project']['scriptStyle']>('ENERGETIC');
@@ -137,6 +149,9 @@ export function UploadForm({
   const abortController = useRef<AbortController | null>(null);
   const canContinue =
     projectName.trim().length > 0 &&
+    gameName.trim().length > 0 &&
+    targetAudience.trim().length > 0 &&
+    selectedPlatforms.length > 0 &&
     sourceFile !== null &&
     (referenceFile === null || rightsConfirmed) &&
     status !== 'UPLOADING' &&
@@ -161,6 +176,14 @@ export function UploadForm({
           targetDurationsSeconds: [targetDuration],
           scriptStyle,
           maxVariants: 1,
+          promotionBrief: {
+            schemaVersion: '1',
+            gameName: gameName.trim(),
+            gameCategory: 'H5_MINI_GAME',
+            conversionObjective: 'OPEN_H5_GAME',
+            targetAudience: targetAudience.trim(),
+            targetPlatforms: selectedPlatforms,
+          },
         },
         source: sourceFile,
       };
@@ -237,6 +260,66 @@ export function UploadForm({
             ))}
           </select>
         </label>
+      </fieldset>
+
+      <fieldset
+        className="grid gap-4 border-b border-border pb-6"
+        disabled={status === 'UPLOADING' || status === 'CANCELLING'}
+      >
+        <legend className="mb-3 text-sm font-semibold text-foreground">推广任务</legend>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+          <label className="grid gap-1.5 text-sm font-medium">
+            游戏名称
+            <input
+              autoComplete="off"
+              className="h-10 min-w-0 rounded-md border border-border bg-surface px-3 font-normal outline-none placeholder:text-foreground-muted focus:border-accent"
+              maxLength={80}
+              onChange={(event) => setGameName(event.target.value)}
+              placeholder="例如：合成大作战"
+              required
+              value={gameName}
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">
+            目标受众
+            <input
+              autoComplete="off"
+              className="h-10 min-w-0 rounded-md border border-border bg-surface px-3 font-normal outline-none placeholder:text-foreground-muted focus:border-accent"
+              maxLength={160}
+              onChange={(event) => setTargetAudience(event.target.value)}
+              placeholder="例如：喜欢轻量合成玩法的休闲玩家"
+              required
+              value={targetAudience}
+            />
+          </label>
+        </div>
+        <div aria-labelledby="target-platforms-label" role="group">
+          <p className="text-sm font-medium" id="target-platforms-label">
+            目标平台（至少一项）
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {targetPlatforms.map((platform) => (
+              <label
+                className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-border bg-surface px-3 text-sm transition-colors has-checked:border-accent has-checked:bg-accent-muted"
+                key={platform.value}
+              >
+                <input
+                  checked={selectedPlatforms.includes(platform.value)}
+                  className="size-4 shrink-0 rounded border-border accent-[var(--accent)]"
+                  onChange={(event) =>
+                    setSelectedPlatforms((current) =>
+                      event.target.checked
+                        ? [...current, platform.value]
+                        : current.filter((value) => value !== platform.value),
+                    )
+                  }
+                  type="checkbox"
+                />
+                <span className="min-w-0 leading-5">{platform.label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
       </fieldset>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">

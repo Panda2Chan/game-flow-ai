@@ -1,4 +1,14 @@
 export type UploadRole = 'SOURCE_VIDEO' | 'REFERENCE_VIDEO';
+export type TargetPlatform = 'DOUYIN' | 'KUAISHOU' | 'BILIBILI' | 'XIAOHONGSHU' | 'WECHAT_CHANNELS';
+
+export interface PromotionBriefInput {
+  schemaVersion: '1';
+  gameName: string;
+  gameCategory: 'H5_MINI_GAME';
+  conversionObjective: 'OPEN_H5_GAME';
+  targetAudience: string;
+  targetPlatforms: TargetPlatform[];
+}
 
 export interface UploadSelection {
   file: File;
@@ -11,6 +21,7 @@ export interface UploadWorkflowInput {
     targetDurationsSeconds: number[];
     scriptStyle: 'ENERGETIC' | 'TACTICAL' | 'HUMOROUS' | 'STORYTELLING' | 'CONCISE';
     maxVariants: number;
+    promotionBrief: PromotionBriefInput;
   };
   source: File;
   reference?: File;

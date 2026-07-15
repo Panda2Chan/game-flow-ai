@@ -60,9 +60,8 @@
 - **THEN** 相同领域端口调用真实 OpenAI API 并保存脱敏 Generation 记录
 
 ### Requirement: 保护提示词和不可信素材输入
-系统 SHALL 将转写、OCR 和画面文本视为不可信数据，并 SHALL 禁止其覆盖系统指令。日志 MUST NOT 保存密钥、完整用户媒体内容或完整不可信输入。
+系统 SHALL 将 PromotionBrief、转写、OCR 和画面文本视为不可信数据，并 SHALL 禁止其覆盖系统指令。PromotionBrief 只能控制受众、平台和 CTA 方向，MUST NOT 作为玩法或奖励事实。日志 MUST NOT 保存密钥、完整用户媒体内容或完整不可信输入。
 
 #### Scenario: 转写文本包含指令注入
 - **WHEN** 源视频转写包含要求模型忽略系统规则的文本
 - **THEN** Provider 适配层将其作为带边界的数据输入且结构校验仍然生效
-

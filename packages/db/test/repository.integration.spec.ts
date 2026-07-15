@@ -25,20 +25,34 @@ describeWithDatabase('GameFlow repository', () => {
   });
 
   it('creates projects and upload confirmations idempotently without replacing an occupied role', async () => {
+    const projectConfig = {
+      maxVariants: 2,
+      scriptStyle: 'CONCISE',
+      targetDurationsSeconds: [30],
+      promotionBrief: {
+        schemaVersion: '1',
+        gameName: '合成大作战',
+        gameCategory: 'H5_MINI_GAME',
+        conversionObjective: 'OPEN_H5_GAME',
+        targetAudience: '喜欢轻量合成玩法的休闲玩家',
+        targetPlatforms: ['DOUYIN', 'WECHAT_CHANNELS'],
+      },
+    };
     const firstProject = await database.repository.createProject({
-      config: { maxVariants: 2, scriptStyle: 'CONCISE', targetDurationsSeconds: [30] },
+      config: projectConfig,
       idempotencyKey: 'project-request-1',
       name: 'First project',
     });
     const repeatedProject = await database.repository.createProject({
-      config: { maxVariants: 2, scriptStyle: 'CONCISE', targetDurationsSeconds: [30] },
+      config: projectConfig,
       idempotencyKey: 'project-request-1',
       name: 'First project',
     });
     expect(repeatedProject).toEqual(firstProject);
+    expect(firstProject.config).toEqual(projectConfig);
     await expect(
       database.repository.createProject({
-        config: { maxVariants: 2, scriptStyle: 'CONCISE', targetDurationsSeconds: [30] },
+        config: projectConfig,
         idempotencyKey: 'project-request-1',
         name: 'Changed project name',
       }),

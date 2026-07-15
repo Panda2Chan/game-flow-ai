@@ -21,8 +21,9 @@ describe('PipelineStateMachine', () => {
     expect(() => machine.transitionStage('SUCCEEDED', 'RUNNING')).toThrow(/SUCCEEDED -> RUNNING/);
   });
 
-  it('only unlocks a stage after every required dependency succeeds or skips', () => {
-    expect(machine.canUnlock(['SUCCEEDED', 'SKIPPED'])).toBe(true);
+  it('only accepts skipped dependencies when the stage explicitly allows them', () => {
+    expect(machine.canUnlock(['SUCCEEDED', 'SKIPPED'])).toBe(false);
+    expect(machine.canUnlock(['SUCCEEDED', 'SKIPPED'], { allowSkipped: true })).toBe(true);
     expect(machine.canUnlock(['SUCCEEDED', 'RUNNING'])).toBe(false);
     expect(machine.canUnlock(['SUCCEEDED', 'FAILED'])).toBe(false);
   });
