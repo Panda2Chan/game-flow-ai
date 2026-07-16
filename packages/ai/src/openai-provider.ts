@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { OpenAiClientPort, OpenAiUsage } from './openai-client';
 import { classifyOpenAiError, OpenAiProviderError } from './openai-provider-error';
 import type { AiProviderBundle } from './ports';
+import { createSubtitleDocuments } from './subtitle-documents';
 import {
   coverBackgroundInputSchema,
   coverBackgroundOutputSchema,
@@ -76,53 +77,6 @@ const providerUsage = (usage: OpenAiUsage): ProviderUsage => ({
   ...(usage.inputTokens === undefined ? {} : { inputTokens: usage.inputTokens }),
   ...(usage.outputTokens === undefined ? {} : { outputTokens: usage.outputTokens }),
 });
-
-const formatSrtTime = (milliseconds: number): string => {
-  const hours = Math.floor(milliseconds / 3_600_000);
-  const minutes = Math.floor((milliseconds % 3_600_000) / 60_000);
-  const seconds = Math.floor((milliseconds % 60_000) / 1_000);
-  const millis = milliseconds % 1_000;
-  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds
-    .toString()
-    .padStart(2, '0')},${millis.toString().padStart(3, '0')}`;
-};
-
-const formatAssTime = (milliseconds: number): string => {
-  const hours = Math.floor(milliseconds / 3_600_000);
-  const minutes = Math.floor((milliseconds % 3_600_000) / 60_000);
-  const seconds = Math.floor((milliseconds % 60_000) / 1_000);
-  const centiseconds = Math.floor((milliseconds % 1_000) / 10);
-  return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds
-    .toString()
-    .padStart(2, '0')}.${centiseconds.toString().padStart(2, '0')}`;
-};
-
-const subtitleDocuments = (
-  segments: readonly { readonly startMs: number; readonly endMs: number; readonly text: string }[],
-) => {
-  const srt = segments
-    .map(
-      (segment, index) =>
-        `${index + 1}\n${formatSrtTime(segment.startMs)} --> ${formatSrtTime(segment.endMs)}\n${segment.text}`,
-    )
-    .join('\n\n');
-  const assHeader = [
-    '[Script Info]',
-    'ScriptType: v4.00+',
-    'PlayResX: 1080',
-    'PlayResY: 1920',
-    '',
-    '[Events]',
-    'Format: Layer, Start, End, Style, Text',
-  ].join('\n');
-  const events = segments
-    .map(
-      (segment) =>
-        `Dialogue: 0,${formatAssTime(segment.startMs)},${formatAssTime(segment.endMs)},Default,${segment.text}`,
-    )
-    .join('\n');
-  return { srt, ass: `${assHeader}\n${events}` };
-};
 
 export class OpenAiProvider implements AiProviderBundle {
   private readonly now: () => number;
@@ -373,7 +327,7 @@ export class OpenAiProvider implements AiProviderBundle {
       }
       previousEndMs = segment.endMs;
     });
-    const documents = subtitleDocuments(result.data.segments);
+    const documents = createSubtitleDocuments(result.data.segments);
     return subtitleAlignmentOutputSchema.parse({
       data: { segments: result.data.segments, ...documents },
       metadata: this.metadata(

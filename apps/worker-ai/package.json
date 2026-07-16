@@ -20,6 +20,7 @@
     "@gameflow/db": "workspace:*",
     "@gameflow/media": "workspace:*",
     "@gameflow/observability": "workspace:*",
+    "@gameflow/storage": "workspace:*",
     "@gameflow/worker-runtime": "workspace:*",
     "bullmq": "^5.0.0"
   },

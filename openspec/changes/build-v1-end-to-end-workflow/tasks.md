@@ -86,6 +86,7 @@
 - [x] 7.10 实现版本化 OriginalityAssessment，执行 NFKC、连续片段、中文 n-gram、最长公共子串、整句和白名单检查；验证首次超限只重写一次，仍超限时在 TTS 前阻断 Variant。
 - [x] 7.11 实现 VoiceStylePresetResolver，将语速、能量、停顿、重音和情绪映射到受控 voice catalog；验证 SpeechProvider 无法接收参考音频、speaker embedding 或真人身份。
 - [ ] 7.12 实现 H5 推广时刻排序、`HOOK -> BUILD -> PAYOFF -> CTA` 转化叙事和 ClaimEvidence 检查；验证玩法、奖励、难度和结果主张均引用源 evidence，误导性表达在 TTS 前阻断。
+- [x] 7.13 将真实 TTS 接入当前 V1 垂直链路，持久化 Voice 与 Subtitle 对象并使用 FFprobe 实际时长重新对齐字幕；验证 StageRun JSON 不包含媒体二进制且 TTS 失败不会回退为源视频原声。
 
 ## 8. 视频合成、质检与导出
 
@@ -97,6 +98,9 @@
 - [ ] 8.6 实现 Export 与短期签名下载接口；验证只有通过质检且属于目标 Project 的 MP4、PNG、SRT、ASS 可下载。
 - [ ] 8.7 实现部分失败后的合成或质检单阶段重跑；验证不重复脚本、配音和已成功媒体处理。
 - [ ] 8.8 实现 Export Asset lineage 硬校验；验证 Clip、Voice、Subtitle、Cover 和 MP4 只能派生自源视频及批准资产，任何 REFERENCE_VIDEO 衍生物都会阻断下载。
+- [x] 8.9 实现不依赖 FFmpeg 文本滤镜的 Hook、逐句字幕与 CTA 透明 PNG 图层，并通过 `overlay` 与 `fade` 合成基础动效；验证宿主缺少 `ass/subtitles/drawtext` 时仍有可见文字，图层失败时 StageRun 失败。
+- [x] 8.10 将确定性中文封面接入当前 V1 垂直链路并上传 1080 x 1920 PNG；验证长标题换行、安全区、色彩空间和源帧降级。
+- [x] 8.11 将 Voice、字幕、Hook、CTA、封面和媒体质检设为 `downloadEligible` 的联合成功门槛；验证任一缺失时运行不会被标记为推广成片成功。
 
 ## 9. 创作者工作台
 
@@ -112,6 +116,7 @@
 - [x] 9.10 执行 UI 文案与设计预检，清除营销空话、AI 紫色、卡片嵌套、伪进度、按钮换行和非语义装饰；保存三视口双主题截图作为验证产物。
 - [ ] 9.11 实现 StyleProfile 摘要、置信度、证据时间段、借鉴维度选择、已支持/不支持特征和 OriginalityAssessment 界面；验证失败时提供重试、替换或显式标准模式且不使用“完全复刻”表述。
 - [ ] 9.12 实现 PromotionBrief、推广叙事和达人任务交付检查界面；验证用户可确认 H5 游戏、受众、目标平台、Hook、CTA 和主张 evidence，且页面不展示转化率保证。
+- [x] 9.13 在当前 Task Detail 展示封面、旁白、字幕、组合完整性和质检摘要；验证缺失必需推广要素时显示失败原因与恢复动作而不是“生成成功”。
 
 ## 10. 可观测性、安全与生命周期
 

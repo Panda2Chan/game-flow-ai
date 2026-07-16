@@ -7,7 +7,7 @@ GameFlow AI 是面向游戏内容创作者的视频生产工作台。用户上�
 当前正在执行 OpenSpec `build-v1-end-to-end-workflow`。上传控制面、可靠投递、媒体预处理、
 真实 OpenAI 适配、AI 内容阶段、原创性检查、视频合成核心和响应式上传工作台已经可运行；
 本地最小黄金路径已经接通队列、任务详情和签名下载。完整的参考视频 StyleProfile 分支、
-多变体、配音、封面、自动质检和正式 Export 模型仍以 OpenSpec 未勾选任务为准。
+多变体、正式 Asset/Export 数据模型和完整可恢复 DAG 仍以 OpenSpec 未勾选任务为准。
 
 ## 核心边界
 
@@ -75,14 +75,17 @@ pnpm dev
 上传源视频
   -> FFprobe 媒体校验
   -> Fake AI 或 OpenAI Responses 推广文案
-  -> FFmpeg 1080 x 1920 H.264/AAC 成片
-  -> 私有 MinIO 对象
-  -> 任务详情页预览和短期签名下载
+  -> OpenAI TTS 或本地中文配音降级
+  -> 按真实配音时长生成 SRT/ASS 和逐句 PNG 字幕
+  -> FFmpeg 合成 Hook、字幕、CTA、配音和基础淡入淡出
+  -> 生成 1080 x 1920 PNG 封面并执行组合完整性与媒体质检
+  -> 私有 MinIO 对象和任务详情页短期签名下载
 ```
 
 上传完成后，页面会跳转到 `/tasks/:projectId/:runId` 并自动轮询三个运行阶段。宿主
-FFmpeg 没有 `subtitles`/`libass` 滤镜时会生成无烧录字幕的成片，推广文案仍显示在任务页；
-固定 Media Worker 容器包含 libass 与中文字体。
+FFmpeg 不需要 `subtitles`、`ass` 或 `drawtext` 滤镜：Media Worker 使用 Sharp 和系统中文
+字体预渲染透明 PNG，再通过 `overlay` 与 `fade` 合成。配音、字幕、Hook、CTA、封面或
+媒体规格任一缺失时 StageRun 失败，不会输出无字幕的“成功”成片。
 
 本地地址：
 
@@ -110,9 +113,11 @@ pnpm dev:ccswitch
 pnpm test:openai:ccswitch
 ```
 
-脚本不会打印或持久化 Key，应用本身也不直接依赖 ccSwitch 数据库。当前已验证的是
-Responses 结构化生成能力；第三方 Provider 是否支持 Transcription、Speech 和 Image API
-需要分别验证，不能由 Responses 冒烟结果推断。
+脚本不会打印或持久化 Key，应用本身也不直接依赖 ccSwitch 数据库。当前本地 ccSwitch
+Provider 已验证 Responses 结构化生成可用，但 Audio Speech 路由返回 HTML 而不是 MP3。
+macOS 本地开发会在音频无法通过 FFprobe 时使用 `say` 生成中文 WAV，并在 Generation
+元数据中记录 `speechProvider=macos-say` 与 `speechFallbackUsed=true`。Linux/容器不提供
+该本地降级，Speech 不可用时明确失败；生产环境应配置真正支持 Audio Speech API 的端点。
 
 `NODE_ENV=production` 时配置校验会拒绝 Fake Provider，并要求真实 Key 和受保护控制面。
 容器部署时 `S3_ENDPOINT` 使用服务端内网地址，`S3_PUBLIC_ENDPOINT` 必须设置为浏览器可访问的

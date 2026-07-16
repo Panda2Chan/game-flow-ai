@@ -307,6 +307,12 @@ faststart
 
 封面优先使用关键帧或图片 Provider 背景，再由确定性图像排版叠加中文标题，避免依赖图片模型绘制准确文字。
 
+本地开发不能假设宿主 FFmpeg 编译了 `ass`、`subtitles` 或 `drawtext`。Hook、逐句字幕、CTA 和封面中文文字由 Media Worker 使用固定字体预渲染为 PNG，FFmpeg 只负责 `overlay`、`fade` 和时间轴合成；容器内 libass 仍作为正式 ASS 产物和附加验证能力。缺少任一必需文字层时 StageRun 失败，不允许静默降级为纯录屏。
+
+当前可本地验收的 V1 垂直链路保持三个 StageRun：`probe-and-validate@1 -> generate-promotion-content@2 -> render-promotion-video@2`。AI Stage 先生成脚本，再合成真实 Voice Asset、探测实际音频时长、对齐字幕并生成平台标题；媒体二进制写入私有对象存储，StageRun JSON 只传对象描述符。Media Stage 读取源视频、Voice 和字幕，输出 MP4、PNG 封面、质检摘要和组合完整性摘要。完整 Variant DAG 仍由任务 4.6 承担，本垂直链路不伪造 Variant、Asset 或 Export 数据库记录。
+
+推广成片的成功门槛为：Voice 已混入、字幕已烧录、前 3 秒 Hook 可见、结尾 CTA 可见、PNG 封面存在、标准媒体质检通过。以上任一条件缺失时不得返回 `downloadEligible: true`，API 和 Web 也不得展示“生成成功”。
+
 ### 10. Web 使用服务端布局与客户端交互岛
 
 Next.js App Router 负责应用壳、路由和服务端布局。上传器、播放器、SSE 状态、表单和需要 Motion 的组件作为小型 Client leaf。

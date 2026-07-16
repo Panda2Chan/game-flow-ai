@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { Worker, type ConnectionOptions } from 'bullmq';
 import {
@@ -10,8 +12,11 @@ import {
 import { parseEnv, type AppEnv } from '@gameflow/config';
 import { stageJobEnvelopeSchema, type StageJobEnvelope } from '@gameflow/contracts';
 import { createGameFlowDatabase } from '@gameflow/db';
+import { S3StorageAdapter } from '@gameflow/storage';
 import { WorkerRunner, type WorkerRunResult } from '@gameflow/worker-runtime';
 
+import { FfprobeAudioAdapter } from './ffprobe-audio.adapter';
+import { MacOsSaySpeechProvider } from './macos-say-speech-provider';
 import { createPromotionContentHandler } from './promotion-content-handler';
 
 const redisConnection = (redisUrl: string): ConnectionOptions => {
@@ -55,13 +60,37 @@ const createProvider = (env: AppEnv): AiProviderBundle => {
 export function createAiWorkerApplication(environment: NodeJS.ProcessEnv = process.env) {
   const env = parseEnv(environment);
   const database = createGameFlowDatabase({ databaseUrl: env.DATABASE_URL });
+  const storage = new S3StorageAdapter({
+    credentials: {
+      accessKeyId: env.S3_ACCESS_KEY,
+      secretAccessKey: env.S3_SECRET_KEY,
+    },
+    endpoint: env.S3_ENDPOINT,
+    forcePathStyle: env.S3_FORCE_PATH_STYLE,
+    region: env.S3_REGION,
+  });
   const runner = new WorkerRunner({
     heartbeatIntervalMs: env.STAGE_HEARTBEAT_SECONDS * 1_000,
     leaseDurationMs: env.STAGE_LEASE_SECONDS * 1_000,
     leases: database.repository,
     workerId: `ai-${process.pid}-${randomUUID()}`,
   });
-  const handler = createPromotionContentHandler(createProvider(env));
+  const handler = createPromotionContentHandler({
+    mediaProbe: new FfprobeAudioAdapter({
+      maxBytes: Math.min(env.SOURCE_MAX_BYTES, 64 * 1_024 * 1_024),
+      rootDirectory: environment.GAMEFLOW_TEMP_ROOT ?? join(tmpdir(), 'gameflow-ai'),
+    }),
+    provider: createProvider(env),
+    ...(process.platform === 'darwin'
+      ? {
+          speechFallback: new MacOsSaySpeechProvider({
+            maxBytes: 64 * 1_024 * 1_024,
+            rootDirectory: environment.GAMEFLOW_TEMP_ROOT ?? join(tmpdir(), 'gameflow-ai'),
+          }),
+        }
+      : {}),
+    storage,
+  });
   let worker: Worker<StageJobEnvelope, WorkerRunResult> | undefined;
   let closePromise: Promise<void> | undefined;
 

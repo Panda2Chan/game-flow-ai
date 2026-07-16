@@ -72,7 +72,11 @@ describe('PipelineCoordinator', () => {
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({
       queueName: 'ai',
-      stage: { stageKey: 'generate-promotion-content', scopeType: 'RUN' },
+      stage: {
+        stageKey: 'generate-promotion-content',
+        stageVersion: '2',
+        scopeType: 'RUN',
+      },
       payload: {
         promotionBrief: { gameName: '合成大作战', targetPlatforms: ['DOUYIN'] },
         projectConfig: { scriptStyle: 'ENERGETIC', targetDurationsSeconds: [15] },
@@ -100,7 +104,17 @@ describe('PipelineCoordinator', () => {
       listSucceededStagesForCoordination: jest.fn(async () => [
         succeededStage('generate-promotion-content', contentResult),
         succeededStage('render-promotion-video', {
+          downloadEligible: true,
+          composition: {
+            coverGenerated: true,
+            ctaVisible: true,
+            hookVisible: true,
+            subtitleBurnedIn: true,
+            voiceMixed: true,
+          },
+          cover: { bucket: 'gameflow-private', objectKey: 'exports/run/cover.png' },
           output: { bucket: 'gameflow-private', objectKey: 'exports/run/preview.mp4' },
+          quality: { findings: [], passed: true },
         }),
       ]),
       updatePipelineRunStatus,
@@ -112,7 +126,10 @@ describe('PipelineCoordinator', () => {
       expect.objectContaining({
         queueName: 'media',
         payload: contentResult,
-        stage: expect.objectContaining({ stageKey: 'render-promotion-video' }),
+        stage: expect.objectContaining({
+          stageKey: 'render-promotion-video',
+          stageVersion: '2',
+        }),
       }),
     );
     expect(updatePipelineRunStatus).toHaveBeenCalledWith(
@@ -120,6 +137,27 @@ describe('PipelineCoordinator', () => {
         pipelineRunId: '22222222-2222-4222-8222-222222222222',
         status: 'SUCCEEDED',
       }),
+    );
+  });
+
+  it('marks the run failed when a render result is missing promotion requirements', async () => {
+    const updatePipelineRunStatus = jest.fn(async () => ({}) as PipelineRunRecord);
+    const repository = {
+      createStageWithDispatch: jest.fn(async () => ({}) as never),
+      listSucceededStagesForCoordination: jest.fn(async () => [
+        succeededStage('render-promotion-video', {
+          downloadEligible: true,
+          output: { bucket: 'gameflow-private', objectKey: 'exports/run/final.mp4' },
+          quality: { findings: ['SUBTITLE_MISSING'], passed: false },
+        }),
+      ]),
+      updatePipelineRunStatus,
+    };
+
+    await new PipelineCoordinator(repository).runOnce();
+
+    expect(updatePipelineRunStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'FAILED' }),
     );
   });
 });

@@ -21,7 +21,8 @@
     "@gameflow/observability": "workspace:*",
     "@gameflow/storage": "workspace:*",
     "@gameflow/worker-runtime": "workspace:*",
-    "bullmq": "^5.0.0"
+    "bullmq": "^5.0.0",
+    "sharp": "0.34.5"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",

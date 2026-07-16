@@ -35,6 +35,35 @@
 - **WHEN** Clip 无源音轨但存在配音
 - **THEN** 系统仅使用配音生成有效 AAC 音轨并继续合成
 
+#### Scenario: 本地 FFmpeg 不提供文本滤镜
+- **WHEN** 运行环境缺少 `ass`、`subtitles` 或 `drawtext` 滤镜
+- **THEN** 系统使用预渲染透明 PNG 图层烧录字幕而不是输出无字幕成片
+- **THEN** 任一必需文字图层生成或合成失败时该 StageRun 失败
+
+### Requirement: 合成推广视频信息层与基础动效
+系统 SHALL 在最终成片中展示前 3 秒 Hook、与旁白同步的逐句字幕和结尾 CTA，并 SHALL 使用确定性的淡入、淡出或轻微缩放动效强化信息层。系统 MUST NOT 将无 Hook、无字幕或无 CTA 的纯录屏标记为推广成片。
+
+#### Scenario: 合成完整推广信息层
+- **WHEN** Script、Voice、Subtitle 和源视频均有效
+- **THEN** 前 3 秒可见 Hook，中段字幕与旁白时间轴一致，结尾可见 CTA
+- **THEN** 文字位于竖屏安全区且基础动效不会遮挡核心玩法画面
+
+#### Scenario: 必需推广要素缺失
+- **WHEN** Voice 未混入、字幕未烧录、Hook 或 CTA 图层缺失
+- **THEN** 组合完整性检查失败且系统不允许下载该 MP4
+
+### Requirement: 输出确定性推广封面
+系统 SHALL 从源视频或成片的可追溯帧生成 1080 x 1920 PNG 封面，并 SHALL 使用确定性中文标题与 CTA 排版。封面文字 MUST 由媒体排版器生成，不能依赖图片模型准确绘制文字。
+
+#### Scenario: 生成中文推广封面
+- **WHEN** 源视频、标题和 CTA 均有效
+- **THEN** 系统输出 1080 x 1920、标准 sRGB/RGB 色彩空间的 PNG
+- **THEN** 长标题按安全区确定性换行且不遮挡关键玩法区域
+
+#### Scenario: 图片 Provider 不可用
+- **WHEN** 图片 Provider 未配置或调用失败但源视频存在可用帧
+- **THEN** 系统使用源视频帧生成封面而不阻断整个运行
+
 ### Requirement: 输出标准 MP4
 系统 SHALL 输出 1080 x 1920、H.264、AAC、yuv420p 且启用 faststart 的 MP4，并 SHALL 记录编码参数和 FFmpeg 版本。
 
@@ -53,7 +82,8 @@
 
 #### Scenario: 导出通过全部质检
 - **WHEN** 所有机器可判定的质检项通过
-- **THEN** Export 标记为可下载并保存完整质检摘要
+- **THEN** Voice 已混入、字幕已烧录、Hook/CTA 已合成且 PNG 封面已生成
+- **THEN** Export 标记为可下载并保存完整质检与组合完整性摘要
 
 ### Requirement: 使用短期签名 URL 下载
 系统 SHALL 仅为通过质检且属于目标 Project 的 Asset 签发短期下载 URL。
@@ -65,4 +95,3 @@
 #### Scenario: 请求未完成或不属于项目的 Asset
 - **WHEN** 下载目标未通过质检、已过期或不属于请求 Project
 - **THEN** 系统拒绝签发 URL 并返回稳定错误码
-

@@ -7,6 +7,7 @@ import {
   DownloadSimpleIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
+import Image from 'next/image';
 import { useCallback, useEffect, useState } from 'react';
 
 export interface RunDetailResponse {
@@ -23,12 +24,30 @@ export interface RunDetailResponse {
     callToAction: string;
     title: string;
   } | null;
+  composition: {
+    coverGenerated: boolean;
+    ctaVisible: boolean;
+    hookVisible: boolean;
+    subtitleBurnedIn: boolean;
+    voiceMixed: boolean;
+  } | null;
+  cover: {
+    downloadUrl: string;
+    expiresAt: string;
+  } | null;
   output: {
     downloadUrl: string;
     expiresAt: string;
     durationMs?: number;
     width?: number;
     height?: number;
+  } | null;
+  quality: {
+    findings: string[];
+    passed: boolean;
+  } | null;
+  subtitles: {
+    cueCount?: number;
   } | null;
 }
 
@@ -49,19 +68,48 @@ function StageIcon({ status }: { status: string }) {
 }
 
 export function RunDetailView({ detail }: { detail: RunDetailResponse }) {
-  const succeeded = detail.run.status === 'SUCCEEDED' && detail.output !== null;
+  const composition = detail.composition;
+  const succeeded =
+    detail.run.status === 'SUCCEEDED' &&
+    detail.output !== null &&
+    detail.cover !== null &&
+    detail.quality?.passed === true &&
+    composition?.voiceMixed === true &&
+    composition.subtitleBurnedIn === true &&
+    composition.hookVisible === true &&
+    composition.ctaVisible === true &&
+    composition.coverGenerated === true;
+  const failed = detail.run.status === 'FAILED' || detail.run.status === 'CANCELLED';
+  const promotionElements = composition
+    ? [
+        { label: 'AI 配音', passed: composition.voiceMixed },
+        {
+          label: '逐句字幕',
+          passed: composition.subtitleBurnedIn,
+          value:
+            typeof detail.subtitles?.cueCount === 'number'
+              ? `${detail.subtitles.cueCount} 条`
+              : undefined,
+        },
+        { label: '开头 Hook', passed: composition.hookVisible },
+        { label: '结尾 CTA', passed: composition.ctaVisible },
+        { label: '推广封面', passed: composition.coverGenerated },
+      ]
+    : [];
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)]">
       <section className="min-w-0">
         <div className="border-b border-border pb-5">
           <h2 className="text-xl font-semibold text-foreground">
-            {succeeded ? '推广视频已生成' : '正在生成推广视频'}
+            {succeeded ? '推广视频已生成' : failed ? '推广视频生成失败' : '正在生成推广视频'}
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-foreground-muted">
             {succeeded
-              ? '成片已通过本地渲染，可直接预览并下载 MP4。'
-              : '页面会自动同步媒体校验、推广文案和视频渲染状态。'}
+              ? '配音、字幕、Hook、CTA、封面和媒体规格均已通过检查。'
+              : failed
+                ? '必需推广要素未通过检查，请查看运行阶段和质检结果。'
+                : '页面会自动同步媒体校验、推广文案和视频渲染状态。'}
           </p>
         </div>
 
@@ -104,6 +152,61 @@ export function RunDetailView({ detail }: { detail: RunDetailResponse }) {
       </section>
 
       <aside className="min-w-0 space-y-6">
+        {detail.cover ? (
+          <section>
+            <h2 className="text-sm font-semibold text-foreground">推广封面</h2>
+            <div className="mt-3 overflow-hidden rounded-lg border border-border bg-zinc-950">
+              <Image
+                alt="生成的游戏推广封面"
+                className="aspect-[9/16] h-auto w-full object-contain"
+                height={1_920}
+                src={detail.cover.downloadUrl}
+                unoptimized
+                width={1_080}
+              />
+            </div>
+          </section>
+        ) : null}
+
+        {promotionElements.length > 0 ? (
+          <section>
+            <h2 className="text-sm font-semibold text-foreground">推广要素</h2>
+            <div className="mt-3 overflow-hidden rounded-lg border border-border bg-surface">
+              {promotionElements.map((item) => (
+                <div
+                  className="flex min-h-12 items-center gap-3 border-b border-border px-4 last:border-b-0"
+                  key={item.label}
+                >
+                  {item.passed ? (
+                    <CheckCircleIcon
+                      aria-label="已通过"
+                      className="shrink-0 text-accent"
+                      size={18}
+                      weight="fill"
+                    />
+                  ) : (
+                    <WarningCircleIcon
+                      aria-label="未通过"
+                      className="shrink-0 text-danger"
+                      size={18}
+                      weight="fill"
+                    />
+                  )}
+                  <span className="min-w-0 flex-1 text-sm">{item.label}</span>
+                  <span className="text-xs text-foreground-muted">
+                    {item.value ?? (item.passed ? '已完成' : '缺失')}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {detail.quality && !detail.quality.passed && detail.quality.findings.length > 0 ? (
+              <p className="mt-2 text-xs leading-5 text-danger">
+                质检未通过：{detail.quality.findings.join('、')}
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+
         <section>
           <h2 className="text-sm font-semibold text-foreground">运行阶段</h2>
           <div className="mt-3 overflow-hidden rounded-lg border border-border bg-surface">

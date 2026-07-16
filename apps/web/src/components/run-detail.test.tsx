@@ -17,16 +17,36 @@ describe('RunDetailView', () => {
         callToAction: '打开合成大作战，立即试玩。',
         title: '最后一秒，这波反击怎么做到的？',
       },
+      composition: {
+        coverGenerated: true,
+        ctaVisible: true,
+        hookVisible: true,
+        subtitleBurnedIn: true,
+        voiceMixed: true,
+      },
+      cover: {
+        downloadUrl: 'http://127.0.0.1:9000/signed-cover',
+        expiresAt: '2030-01-01T00:15:00.000Z',
+      },
       output: {
         downloadUrl: 'http://127.0.0.1:9000/signed-preview',
         expiresAt: '2030-01-01T00:15:00.000Z',
       },
+      quality: { findings: [], passed: true },
+      subtitles: { cueCount: 3 },
     };
 
     render(<RunDetailView detail={detail} />);
 
     expect(screen.getByText('推广视频已生成')).toBeInTheDocument();
     expect(screen.getByText(detail.content!.openingHook)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '生成的游戏推广封面' })).toHaveAttribute(
+      'src',
+      detail.cover!.downloadUrl,
+    );
+    expect(screen.getByText('推广要素')).toBeInTheDocument();
+    expect(screen.getByText('逐句字幕')).toBeInTheDocument();
+    expect(screen.getByText('3 条')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /下载 MP4/ })).toHaveAttribute(
       'href',
       detail.output!.downloadUrl,

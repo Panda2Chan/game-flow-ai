@@ -26,9 +26,13 @@ export class PipelineQueryService {
     );
     const renderResult = object(render?.result ?? undefined);
     const output = object(renderResult?.output);
+    const cover = object(renderResult?.cover);
+    const quality = object(renderResult?.quality);
     let signedOutput: Record<string, JsonValue> | null = null;
+    let signedCover: Record<string, JsonValue> | null = null;
     if (
       renderResult?.downloadEligible === true &&
+      quality?.passed === true &&
       typeof output?.bucket === 'string' &&
       typeof output.objectKey === 'string'
     ) {
@@ -42,6 +46,18 @@ export class PipelineQueryService {
         downloadUrl: signed.url,
         expiresAt: signed.expiresAt,
       };
+      if (typeof cover?.bucket === 'string' && typeof cover.objectKey === 'string') {
+        const signedCoverRequest = await this.storage.signDownload({
+          bucket: cover.bucket,
+          key: cover.objectKey,
+          expiresInSeconds: this.signedUrlTtlSeconds,
+        });
+        signedCover = {
+          ...cover,
+          downloadUrl: signedCoverRequest.url,
+          expiresAt: signedCoverRequest.expiresAt,
+        };
+      }
     }
     const contentStage = detail.stages.find(
       (stage) => stage.stageKey === 'generate-promotion-content' && stage.status === 'SUCCEEDED',
@@ -58,7 +74,11 @@ export class PipelineQueryService {
         status: stage.status,
       })),
       content: contentResult?.content ?? null,
+      composition: renderResult?.composition ?? null,
+      cover: signedCover,
       output: signedOutput,
+      quality: renderResult?.quality ?? null,
+      subtitles: renderResult?.subtitles ?? null,
     };
   }
 }

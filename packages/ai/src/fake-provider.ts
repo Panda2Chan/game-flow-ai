@@ -1,4 +1,5 @@
 import type { AiProviderBundle } from './ports';
+import { createSubtitleDocuments } from './subtitle-documents';
 import {
   coverBackgroundInputSchema,
   coverBackgroundOutputSchema,
@@ -27,26 +28,6 @@ const metadata = (model: string, usage: ProviderMetadata['usage'] = {}): Provide
   durationMs: 0,
   usage,
 });
-
-const formatSrtTime = (milliseconds: number): string => {
-  const hours = Math.floor(milliseconds / 3_600_000);
-  const minutes = Math.floor((milliseconds % 3_600_000) / 60_000);
-  const seconds = Math.floor((milliseconds % 60_000) / 1_000);
-  const millis = milliseconds % 1_000;
-  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds
-    .toString()
-    .padStart(2, '0')},${millis.toString().padStart(3, '0')}`;
-};
-
-const formatAssTime = (milliseconds: number): string => {
-  const hours = Math.floor(milliseconds / 3_600_000);
-  const minutes = Math.floor((milliseconds % 3_600_000) / 60_000);
-  const seconds = Math.floor((milliseconds % 60_000) / 1_000);
-  const centiseconds = Math.floor((milliseconds % 1_000) / 10);
-  return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds
-    .toString()
-    .padStart(2, '0')}.${centiseconds.toString().padStart(2, '0')}`;
-};
 
 const createToneWav = (durationMs: number): Uint8Array => {
   const sampleRate = 16_000;
@@ -314,30 +295,10 @@ export class DeterministicFakeAiProvider implements AiProviderBundle {
       cursorMs = endMs;
       return segment;
     });
-    const srt = segments
-      .map(
-        (segment, index) =>
-          `${index + 1}\n${formatSrtTime(segment.startMs)} --> ${formatSrtTime(segment.endMs)}\n${segment.text}`,
-      )
-      .join('\n\n');
-    const assHeader = [
-      '[Script Info]',
-      'ScriptType: v4.00+',
-      'PlayResX: 1080',
-      'PlayResY: 1920',
-      '',
-      '[Events]',
-      'Format: Layer, Start, End, Style, Text',
-    ].join('\n');
-    const assEvents = segments
-      .map(
-        (segment) =>
-          `Dialogue: 0,${formatAssTime(segment.startMs)},${formatAssTime(segment.endMs)},Default,${segment.text}`,
-      )
-      .join('\n');
+    const documents = createSubtitleDocuments(segments);
 
     return subtitleAlignmentOutputSchema.parse({
-      data: { segments, srt, ass: `${assHeader}\n${assEvents}` },
+      data: { segments, ...documents },
       metadata: metadata('fake-subtitle-alignment-v1'),
     });
   }

@@ -148,6 +148,9 @@ describe('AI Provider 公共合同', () => {
     expect(() => scriptOutputSchema.parse(script)).not.toThrow();
     expect(() => speechOutputSchema.parse(speech)).not.toThrow();
     expect(() => subtitleAlignmentOutputSchema.parse(subtitles)).not.toThrow();
+    expect(subtitles.data.ass).toContain('[V4+ Styles]');
+    expect(subtitles.data.ass).toContain('Style: Default,');
+    expect(subtitles.data.ass).toContain('[Events]');
     expect(() => platformTitlesOutputSchema.parse(titles)).not.toThrow();
     expect(() => coverBackgroundOutputSchema.parse(cover)).not.toThrow();
   });

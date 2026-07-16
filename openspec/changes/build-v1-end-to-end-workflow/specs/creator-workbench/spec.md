@@ -57,6 +57,11 @@ Export 页面 SHALL 展示质检状态、视频规格、文件大小、封面、
 - **THEN** 用户可请求短期下载 URL，并可复制每个平台标题
 - **THEN** 页面展示 Hook、CTA、主张 evidence 和推广就绪检查，不把通过状态表述为转化保证
 
+#### Scenario: 查看推广视频组合结果
+- **WHEN** Task Detail 或 Export 已取得候选成片
+- **THEN** 页面展示封面、可播放 MP4、旁白、字幕和组合完整性检查结果
+- **THEN** Voice、字幕、Hook、CTA 或封面任一缺失时页面展示失败原因和恢复动作，而不是显示生成成功
+
 ### Requirement: 实现完整交互状态
 每个异步区域 SHALL 实现 Loading、Empty、Error、Success、Disabled 和 Cancelled 状态，且表单错误 MUST 位于对应字段下方。
 
