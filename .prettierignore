@@ -1,0 +1,15 @@
+.next
+.turbo
+.codegraph
+.codex
+build
+coverage
+docs
+dist
+node_modules
+openspec
+playwright-report
+pnpm-lock.yaml
+test-results
+*.md
+apps/web/next-env.d.ts

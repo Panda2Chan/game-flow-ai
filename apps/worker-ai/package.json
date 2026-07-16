@@ -1,0 +1,35 @@
+{
+  "name": "@gameflow/worker-ai",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "lint": "eslint src --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run test:unit",
+    "test:unit": "jest --config jest.config.cjs",
+    "test:integration": "jest --config jest.config.cjs --passWithNoTests",
+    "format": "prettier --check src/content-stage-executor.ts src/content-stage-executor.spec.ts src/reference-guided-plan.ts src/reference-guided-plan.spec.ts src/generation-audit.ts src/generation-audit.spec.ts src/main.ts src/worker-runtime.ts src/worker-runtime.spec.ts src/runtime-observability.ts src/runtime-observability.spec.ts src/health.ts src/health.spec.ts"
+  },
+  "dependencies": {
+    "@gameflow/ai": "workspace:*",
+    "@gameflow/config": "workspace:*",
+    "@gameflow/contracts": "workspace:*",
+    "@gameflow/db": "workspace:*",
+    "@gameflow/media": "workspace:*",
+    "@gameflow/observability": "workspace:*",
+    "@gameflow/storage": "workspace:*",
+    "@gameflow/worker-runtime": "workspace:*",
+    "bullmq": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.10.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,150 @@
+x-runtime-environment: &runtime-environment
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER:-gameflow}:${POSTGRES_PASSWORD:-gameflow-local}@postgres:5432/${POSTGRES_DB:-gameflow}
+  REDIS_URL: redis://redis:6379
+  S3_ENDPOINT: http://minio:9000
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://127.0.0.1:9000}
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY: ${MINIO_ROOT_USER:-gameflow}
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-gameflow-local-secret}
+  S3_BUCKET: ${S3_BUCKET:-gameflow-private}
+  S3_FORCE_PATH_STYLE: 'true'
+  AI_PROVIDER: openai
+  OPENAI_API_KEY: ${OPENAI_API_KEY:?OPENAI_API_KEY is required for acceptance}
+  OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+  OPENAI_RESPONSES_MODEL: ${OPENAI_RESPONSES_MODEL:-gpt-5-mini}
+  OPENAI_TRANSCRIPTION_MODEL: ${OPENAI_TRANSCRIPTION_MODEL:-gpt-4o-mini-transcribe}
+  OPENAI_TTS_MODEL: ${OPENAI_TTS_MODEL:-gpt-4o-mini-tts}
+  OPENAI_IMAGE_MODEL: ${OPENAI_IMAGE_MODEL:-gpt-image-2}
+  PIPELINE_V1_ENABLED: 'true'
+  REMOTE_CONTROL_PLANE_PROTECTED: 'true'
+
+services:
+  db-migrate:
+    profiles: [acceptance]
+    image: gameflow-ai-api-migration:acceptance
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+      target: migration
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-gameflow}:${POSTGRES_PASSWORD:-gameflow-local}@postgres:5432/${POSTGRES_DB:-gameflow}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    profiles: [acceptance]
+    image: gameflow-ai-api:acceptance
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+    init: true
+    environment:
+      <<: *runtime-environment
+      API_PORT: '3001'
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    ports:
+      - '${API_PORT:-3001}:3001'
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3001/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    profiles: [acceptance]
+    image: gameflow-ai-web:acceptance
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      target: runtime
+      args:
+        API_INTERNAL_URL: http://api:3001
+    init: true
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '${WEB_PORT:-3000}:3000'
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  worker-ai:
+    profiles: [acceptance]
+    image: gameflow-ai-worker-ai:acceptance
+    build:
+      context: ..
+      dockerfile: apps/worker-ai/Dockerfile
+      target: runtime
+    init: true
+    environment:
+      <<: *runtime-environment
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  worker-media:
+    profiles: [acceptance]
+    image: gameflow-ai-worker-media:acceptance
+    build:
+      context: ..
+      dockerfile: apps/worker-media/Dockerfile
+      target: runtime
+    init: true
+    environment:
+      <<: *runtime-environment
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    tmpfs:
+      - /var/lib/gameflow/tmp:rw,noexec,nosuid,size=2g,uid=1000,gid=1000,mode=0700
+    pids_limit: 128
+    mem_limit: 2g
+    cpus: 2.0
+
+  media-smoke:
+    profiles: [media-smoke]
+    image: gameflow-ai-worker-media:acceptance
+    build:
+      context: ..
+      dockerfile: apps/worker-media/Dockerfile
+      target: runtime
+    command: [/usr/local/bin/gameflow-media-smoke]
+    tmpfs:
+      - /var/lib/gameflow/tmp:rw,noexec,nosuid,size=512m,uid=1000,gid=1000,mode=0700
+    restart: 'no'
