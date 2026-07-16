@@ -9,7 +9,7 @@
     "lint": "eslint src test --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "pnpm run test:unit",
-    "test:unit": "jest --config jest.config.cjs --testPathIgnorePatterns=e2e-spec.ts",
+    "test:unit": "jest --config jest.config.cjs --testPathIgnorePatterns='(e2e-spec|integration\\.spec)\\.ts$'",
     "test:integration": "jest --config jest.config.cjs --testPathPattern='(e2e-spec|integration\\.spec)\\.ts$' --runInBand",
     "format": "prettier --check src/main.ts src/app.module.ts src/health.controller.ts src/health.service.ts src/health.service.spec.ts src/observability test/health.e2e-spec.ts"
   },
